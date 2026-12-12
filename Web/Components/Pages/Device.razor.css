@@ -1,0 +1,16 @@
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 20rem;
+}
+
+input {
+    font-size: 1.25rem;
+    letter-spacing: 0.15em;
+    padding: 0.5rem;
+}
+
+button {
+    padding: 0.5rem;
+}
