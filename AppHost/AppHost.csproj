@@ -16,15 +16,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Azure.CosmosDB" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Azure.Functions" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Azure.KeyVault" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Blazor" Version="17.0.0-preview.1.26567.5" />
-    <PackageReference Include="Aspire.Hosting.Foundry" Version="17.0.0-preview.1.26567.5" />
-    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.0" />
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.CosmosDB" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.Functions" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.KeyVault" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Azure.Storage" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Blazor" Version="17.0.1-preview.1.26602.2" />
+    <PackageReference Include="Aspire.Hosting.Foundry" Version="17.0.1-preview.1.26602.2" />
+    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.1" />
   </ItemGroup>
 
 </Project>
