@@ -60,7 +60,7 @@ var host = new HostBuilder()
         var configuration = context.Configuration;
         services.AddServices(
             configuration,
-            configuration.GetValue<bool>("AppTemplate:EnableFullIntegrations"));
+            configuration.GetValue<bool>("AI-Factory:EnableFullIntegrations"));
     })
     .Build();
 

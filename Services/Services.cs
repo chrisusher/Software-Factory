@@ -62,10 +62,10 @@ public static class Services
                     ?? throw new InvalidOperationException("ConnectionStrings:Storage is not set in configuration");
 
                 config.AddBlobServiceClient(storageConnectionString)
-                    .WithName("AppTemplate");
+                    .WithName("AI-Factory");
 
-                var keyVaultUri = configuration["APP_TEMPLATE_SECRETS_URI"]
-                    ?? throw new InvalidOperationException("APP_TEMPLATE_SECRETS_URI is not set in configuration");
+                var keyVaultUri = configuration["AI_FACTORY_SECRETS_URI"]
+                    ?? throw new InvalidOperationException("AI_FACTORY_SECRETS_URI is not set in configuration");
 
                 config.AddSecretClient(new Uri(keyVaultUri));
             });
@@ -79,7 +79,7 @@ public static class Services
 
                 var databaseName = ResolveCosmosDatabaseName(configuration, globalConfig.Environment);
 
-                Console.WriteLine($"[AppTemplate] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
+                Console.WriteLine($"[AI-Factory] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
 
                 options.UseCosmos(
                     accountEndpoint,

@@ -18,10 +18,10 @@ jobs:
         with:
           global-json-file: global.json
       - name: Restore solution
-        run: dotnet restore AppTemplate.slnx
+        run: dotnet restore AI-Factory.slnx
       - name: Build solution
-        run: dotnet build AppTemplate.slnx --configuration Release --no-restore
+        run: dotnet build AI-Factory.slnx --configuration Release --no-restore
       - name: Verify C# whitespace formatting
-        run: dotnet format whitespace AppTemplate.slnx --verify-no-changes --no-restore
+        run: dotnet format whitespace AI-Factory.slnx --verify-no-changes --no-restore
       - name: Verify custom formatting diagnostics
-        run: dotnet format analyzers AppTemplate.slnx --diagnostics AT0001 AT0002 --severity info --verify-no-changes --no-restore
+        run: dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 --severity info --verify-no-changes --no-restore

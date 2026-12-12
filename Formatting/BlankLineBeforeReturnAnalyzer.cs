@@ -4,9 +4,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
-using AppTemplate.Formatting;
+using AIFactory.Formatting;
 
-namespace AppTemplate.Formatting;
+namespace AIFactory.Formatting;
 
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class BlankLineBeforeReturnAnalyzer : DiagnosticAnalyzer

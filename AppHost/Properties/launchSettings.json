@@ -5,7 +5,7 @@
       "commandName": "Project",
       "dotnetRunMessages": true,
       "launchBrowser": true,
-      "applicationUrl": "https://app-template.dev.localhost:17182;http://app-template.dev.localhost:15146",
+      "applicationUrl": "https://AI-Factory.dev.localhost:17182;http://AI-Factory.dev.localhost:15146",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ENVIRONMENT": "Development",
@@ -17,7 +17,7 @@
       "commandName": "Project",
       "dotnetRunMessages": true,
       "launchBrowser": true,
-      "applicationUrl": "http://app-template.dev.localhost:15146",
+      "applicationUrl": "http://AI-Factory.dev.localhost:15146",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ENVIRONMENT": "Development",

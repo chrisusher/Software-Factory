@@ -5,6 +5,6 @@
   <Project Path="Services/Services.csproj" />
   <Project Path="Shared/Shared.csproj" />
   <Project Path="Web/Web.csproj" />
-  <Project Path="Formatting/AppTemplate.Formatting.csproj" />
-  <Project Path="Formatting.CodeFixes/AppTemplate.Formatting.CodeFixes.csproj" />
+  <Project Path="Formatting/AI-Factory.Formatting.csproj" />
+  <Project Path="Formatting.CodeFixes/AI-Factory.Formatting.CodeFixes.csproj" />
 </Solution>

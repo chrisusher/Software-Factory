@@ -1,4 +1,4 @@
-namespace AppTemplate.Formatting;
+namespace AIFactory.Formatting;
 
 #if NET10_0_OR_GREATER
 [JsonConverter(typeof(JsonStringEnumConverter<BlankLineAction>))]

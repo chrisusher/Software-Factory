@@ -25,7 +25,7 @@
         },
         "azureFunctions.projectRuntime": "~4",
         "azureFunctions.projectLanguage": "C#",
-        "dotnet.defaultSolution": "AppTemplate.slnx",
+        "dotnet.defaultSolution": "AI-Factory.slnx",
         "explorer.fileNesting.enabled": true
     }
 }

@@ -2,10 +2,10 @@ using Aspire.Hosting.Foundry;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.Environment.ApplicationName = "App-Template";
+builder.Environment.ApplicationName = "AI-Factory";
 
 var enableFullIntegrations = bool.TryParse(
-    builder.Configuration["AppTemplate:EnableFullIntegrations"],
+    builder.Configuration["AI-Factory:EnableFullIntegrations"],
     out var configuredFullIntegrations) && configuredFullIntegrations;
 
 // Azure Functions needs host storage even when the optional cloud integrations are disabled.
@@ -29,7 +29,7 @@ var otlpProtocol = string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTE
 var api = builder.AddAzureFunctionsProject("API", "../API/API.csproj")
     .WaitFor(storage)
     .WithHostStorage(storage)
-    .WithEnvironment("AppTemplate__EnableFullIntegrations", enableFullIntegrations.ToString())
+    .WithEnvironment("AI-Factory__EnableFullIntegrations", enableFullIntegrations.ToString())
     .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", dashboardOtlpEndpoint)
     .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", otlpProtocol)
     .WithHttpHealthCheck("/api/health")
@@ -45,22 +45,22 @@ if (enableFullIntegrations)
 
     var cosmosDb = builder.AddAzureCosmosDB("cosmosDb")
         .WithAccessKeyAuthentication();
-    var database = cosmosDb.AddCosmosDatabase("database", "app-template");
+    var database = cosmosDb.AddCosmosDatabase("database", "AI-Factory");
     database.AddContainer("weather", "/id", "weather");
 
-    var keyVault = builder.AddAzureKeyVault("app-template-secrets");
-    var serviceBus = builder.AddAzureServiceBus("app-template-service-bus");
+    var keyVault = builder.AddAzureKeyVault("AI-Factory-secrets");
+    var serviceBus = builder.AddAzureServiceBus("AI-Factory-service-bus");
     var weatherQueue = serviceBus.AddServiceBusQueue("weather-queue", "weather-queue");
 
-    var foundry = builder.AddFoundry("app-template-ai");
-    var foundryProject = foundry.AddProject("app-template-ai-project");
+    var foundry = builder.AddFoundry("AI-Factory-ai");
+    var foundryProject = foundry.AddProject("AI-Factory-ai-project");
     foundry.AddDeployment("gpt56-luna", FoundryModel.OpenAI.Gpt56Luna);
 
     api.WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression);
     api.WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName);
     api.WithEnvironment("Database__Key", cosmosDb.Resource.AccountKey!);
     api.WithEnvironment("Global__Environment", environment);
-    api.WithEnvironment("APP_TEMPLATE_SECRETS_URI", keyVault.Resource.UriExpression);
+    api.WithEnvironment("AI_FACTORY_SECRETS_URI", keyVault.Resource.UriExpression);
     api.WithReference(blobs);
     api.WithReference(cache);
     api.WithReference(keyVault);

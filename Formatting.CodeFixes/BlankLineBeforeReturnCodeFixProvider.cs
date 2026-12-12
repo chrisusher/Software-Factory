@@ -4,9 +4,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Text;
-using AppTemplate.Formatting;
+using AIFactory.Formatting;
 
-namespace AppTemplate.Formatting.CodeFixes;
+namespace AIFactory.Formatting.CodeFixes;
 
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(BlankLineBeforeReturnCodeFixProvider)), Shared]
 public sealed class BlankLineBeforeReturnCodeFixProvider : CodeFixProvider
