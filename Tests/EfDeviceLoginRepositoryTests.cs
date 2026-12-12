@@ -1,0 +1,147 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using NUnit.Framework;
+using Services.Authentication;
+using Services.Database;
+
+namespace Tests;
+
+[TestFixture]
+public sealed class EfDeviceLoginRepositoryTests
+{
+    [Test]
+    public void CosmosModelMatchesExistingDocumentsAndConcurrencyRequirements()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseCosmos("https://localhost:8081", Convert.ToBase64String(new byte[64]), "test")
+            .Options;
+        using var context = new DatabaseContext(options);
+        var model = context.GetService<IDesignTimeModel>().Model;
+        var user = model.FindEntityType(typeof(AccountUser))!;
+        var session = model.FindEntityType(typeof(DeviceLoginSession))!;
+        var token = model.FindEntityType(typeof(LoginToken))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(user.GetContainer(), Is.EqualTo("Users"));
+            Assert.That(user.FindProperty(nameof(AccountUser.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
+            Assert.That(user.FindProperty(nameof(AccountUser.Email))!.GetJsonPropertyName(), Is.EqualTo("email"));
+            Assert.That(session.GetContainer(), Is.EqualTo("DeviceSessions"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.TokenHash))!.GetJsonPropertyName(), Is.EqualTo("tokenHash"));
+            Assert.That(session.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(DeviceLoginSession.Id) }));
+            Assert.That(session.GetDefaultTimeToLive(), Is.EqualTo(600));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.ETag))!.IsConcurrencyToken, Is.True);
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.ETag))!.GetJsonPropertyName(), Is.EqualTo("_etag"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.TimeToLiveSeconds))!.GetJsonPropertyName(), Is.EqualTo("ttl"));
+            Assert.That(token.GetContainer(), Is.EqualTo("Tokens"));
+            Assert.That(token.FindProperty(nameof(LoginToken.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
+            Assert.That(token.FindProperty(nameof(LoginToken.UserId))!.GetJsonPropertyName(), Is.EqualTo("userId"));
+            Assert.That(token.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(LoginToken.UserId) }));
+            Assert.That(token.GetDefaultTimeToLive(), Is.EqualTo(14_400));
+            Assert.That(token.FindProperty(nameof(LoginToken.TimeToLiveSeconds))!.GetJsonPropertyName(), Is.EqualTo("ttl"));
+            Assert.That(user.GetDiscriminatorPropertyName(), Is.Null);
+            Assert.That(session.GetDiscriminatorPropertyName(), Is.Null);
+            Assert.That(token.GetDiscriminatorPropertyName(), Is.Null);
+        });
+
+        var query = context.Users.Where(account => account.Email.ToLower() == "user@example.com").ToQueryString();
+        Assert.That(query, Does.Contain("LOWER"));
+        Assert.That(query, Does.Contain("email"));
+    }
+
+    [Test]
+    public void DeviceLoginServiceAndRepositoryUseScopedLifetimes()
+    {
+        var services = new ServiceCollection();
+        global::Services.Services.AddServices(services, new ConfigurationBuilder().Build(), false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(services.Single(service => service.ServiceType == typeof(DeviceLoginService)).Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
+            Assert.That(services.Single(service => service.ServiceType == typeof(IDeviceLoginRepository)).Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
+        });
+    }
+
+    [Test]
+    public async Task RepositoryFindsUsersCreatesSessionsAndDoesNotExtendTokens()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new DatabaseContext(options);
+        context.Users.Add(new AccountUser { Id = "user-1", Email = "User@Example.com" });
+        await context.SaveChangesAsync();
+        var repository = new EfDeviceLoginRepository(context);
+
+        Assert.That((await repository.FindUserByEmailAsync("user@example.com", default))?.Id, Is.EqualTo("user-1"));
+        Assert.That(await repository.FindUserByEmailAsync("missing@example.com", default), Is.Null);
+
+        var session = new DeviceLoginSession
+        {
+            Id = "session-1", UserId = "user-1", DeviceSecretHash = "secret", TokenHash = "hash",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10), TimeToLiveSeconds = 600
+        };
+        Assert.That(await repository.CreateSessionAsync(session, default), Is.True);
+        var loaded = await repository.FindSessionAsync(session.Id, default);
+        Assert.That(loaded?.UserId, Is.EqualTo("user-1"));
+        loaded!.ApprovedAt = DateTimeOffset.UtcNow;
+        Assert.That(await repository.ApproveSessionAsync(loaded, default), Is.True);
+        Assert.That((await repository.FindSessionAsync(session.Id, default))!.ApprovedAt, Is.EqualTo(loaded.ApprovedAt));
+
+        var expiry = DateTimeOffset.UtcNow.AddHours(4);
+        var token = new LoginToken { Id = "token-hash", UserId = "user-1", ExpiresAt = expiry, TimeToLiveSeconds = 14_400 };
+        await repository.EnsureTokenAsync(token, default);
+        await repository.EnsureTokenAsync(new LoginToken
+        {
+            Id = token.Id, UserId = token.UserId, ExpiresAt = expiry.AddHours(1), TimeToLiveSeconds = 14_400
+        }, default);
+        var stored = await context.Tokens.AsNoTracking().SingleAsync();
+        Assert.That(stored.ExpiresAt, Is.EqualTo(expiry));
+    }
+
+    [Test]
+    public async Task StaleEtagCannotApproveASession()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var seed = new DatabaseContext(options);
+        seed.DeviceSessions.Add(new DeviceLoginSession
+        {
+            Id = "session", UserId = "user", DeviceSecretHash = "secret", TokenHash = "token",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10), TimeToLiveSeconds = 600, ETag = "v1"
+        });
+        await seed.SaveChangesAsync();
+
+        await using var staleContext = new DatabaseContext(options);
+        var repository = new EfDeviceLoginRepository(staleContext);
+        var stale = (await repository.FindSessionAsync("session", default))!;
+        await using var otherContext = new DatabaseContext(options);
+        var current = await otherContext.DeviceSessions.SingleAsync();
+        current.ETag = "v2";
+        otherContext.Entry(current).Property(x => x.ETag).IsModified = true;
+        await otherContext.SaveChangesAsync();
+
+        stale.ApprovedAt = DateTimeOffset.UtcNow;
+        Assert.That(await repository.ApproveSessionAsync(stale, default), Is.False);
+        Assert.That((await repository.FindSessionAsync("session", default))!.ApprovedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task RepositoryRejectsAmbiguousEmailAddresses()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new DatabaseContext(options);
+        context.Users.AddRange(
+            new AccountUser { Id = "one", Email = "user@example.com" },
+            new AccountUser { Id = "two", Email = "USER@example.com" });
+        await context.SaveChangesAsync();
+        var repository = new EfDeviceLoginRepository(context);
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await repository.FindUserByEmailAsync("user@example.com", default));
+    }
+}

@@ -1,4 +1,5 @@
-using Aspire.Hosting.Foundry;
+using AppHost;
+using Aspire.Hosting.ApplicationModel;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -35,6 +36,13 @@ var api = builder.AddAzureFunctionsProject("API", "../API/API.csproj")
     .WithHttpHealthCheck("/api/health")
     .WithExternalHttpEndpoints();
 
+if (builder.ExecutionContext.IsRunMode)
+{
+    api.WithEndpoint("http", endpoint => endpoint.Port = 7071);
+}
+
+var cli = CliTerminalResources.Add(builder, api.GetEndpoint("http"));
+
 if (enableFullIntegrations)
 {
     var environment = builder.AddParameter("environment", false);
@@ -46,15 +54,9 @@ if (enableFullIntegrations)
     var cosmosDb = builder.AddAzureCosmosDB("cosmosDb")
         .WithAccessKeyAuthentication();
     var database = cosmosDb.AddCosmosDatabase("database", "AI-Factory");
-    database.AddContainer("weather", "/id", "weather");
+    DeviceLoginResources.AddContainers(cosmosDb, database);
 
     var keyVault = builder.AddAzureKeyVault("AI-Factory-secrets");
-    var serviceBus = builder.AddAzureServiceBus("AI-Factory-service-bus");
-    var weatherQueue = serviceBus.AddServiceBusQueue("weather-queue", "weather-queue");
-
-    var foundry = builder.AddFoundry("AI-Factory-ai");
-    var foundryProject = foundry.AddProject("AI-Factory-ai-project");
-    foundry.AddDeployment("gpt56-luna", FoundryModel.OpenAI.Gpt56Luna);
 
     api.WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression);
     api.WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName);
@@ -65,19 +67,23 @@ if (enableFullIntegrations)
     api.WithReference(cache);
     api.WithReference(keyVault);
     api.WithReference(database);
-    api.WithReference(serviceBus);
-    api.WithReference(weatherQueue);
-    api.WithReference(foundryProject);
 
     var frontend = builder.AddBlazorWasmApp("frontend", "../Web/Web.csproj")
         .WithReference(api)
         .WithEnvironment("ApiBaseUrl", api.GetEndpoint("http"));
 
-    builder.AddBlazorGateway("frontend-gateway")
+    var gateway = builder.AddBlazorGateway("frontend-gateway")
         .WaitFor(api)
         .WithExternalHttpEndpoints()
         .WithHttpHealthCheck("/frontend/")
         .WithBlazorClientApp(frontend);
+
+    if (builder.ExecutionContext.IsRunMode)
+    {
+        gateway.WithEndpoint("http", endpoint => endpoint.Port = 5133);
+    }
+
+    cli.WithEnvironment("AIFACTORY_WEB_URL", ReferenceExpression.Create($"{gateway.GetEndpoint("http")}/frontend/"));
 }
 
 builder.Build().Run();

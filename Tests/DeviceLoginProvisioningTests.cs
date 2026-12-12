@@ -1,0 +1,33 @@
+using System.Text.RegularExpressions;
+using AppHost;
+using Aspire.Hosting;
+using NUnit.Framework;
+
+namespace Tests;
+
+[TestFixture]
+public sealed class DeviceLoginProvisioningTests
+{
+    [Test]
+    public void CosmosProvisioningCreatesPartitionedContainersWithExpiry()
+    {
+        var builder = DistributedApplication.CreateBuilder([]);
+        var cosmos = builder.AddAzureCosmosDB("cosmos");
+        var database = cosmos.AddCosmosDatabase("database", "AI-Factory");
+        DeviceLoginResources.AddContainers(cosmos, database);
+
+        var template = cosmos.Resource.GetBicepTemplateString();
+        var tokens = Regex.Match(template, @"(?ms)^resource tokens\s.*?(?=^resource\s|^output\s|\z)").Value;
+        var sessions = Regex.Match(template, @"(?ms)^resource device_sessions\s.*?(?=^resource\s|^output\s|\z)").Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(template, Does.Contain("'Users'"));
+            Assert.That(tokens, Does.Contain("'Tokens'"));
+            Assert.That(tokens, Does.Contain("'/userId'"));
+            Assert.That(tokens, Does.Contain("defaultTtl: 14400"));
+            Assert.That(sessions, Does.Contain("'DeviceSessions'"));
+            Assert.That(sessions, Does.Contain("'/id'"));
+            Assert.That(sessions, Does.Contain("defaultTtl: 600"));
+        });
+    }
+}
