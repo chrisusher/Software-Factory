@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "blazor": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "12dadd3607e02d3165d6e8d38f24623238c94f7a82e2a3111dcbc1e537f53ba7",
+      "skillPath": "blazor/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "csharp-refactoring": {
+      "commit": "11b7f5ffa8d773555ec100c3a615a33aed62af3c",
+      "computedHash": "32a0247c73bc42649c6de7fd54ac0f7b4dadc4f6d0968b155a12aec58f669dfc",
+      "skillPath": "plugins/dotnet/skills/csharp-refactoring/SKILL.md",
+      "source": "dotnet/skills",
+      "sourceType": "github"
+    },
+    "retro": {
+      "commit": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
+      "computedHash": "b8a9784599cae6ee8fcb214ae02ed857a1b36503ea1bc82bbe9fd8c149a87aaf",
+      "skillPath": "skills/engineering/retro/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
