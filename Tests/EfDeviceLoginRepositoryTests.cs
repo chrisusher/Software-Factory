@@ -85,8 +85,12 @@ public sealed class EfDeviceLoginRepositoryTests
 
         var session = new DeviceLoginSession
         {
-            Id = "session-1", UserId = "user-1", DeviceSecretHash = "secret", TokenHash = "hash",
-            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10), TimeToLiveSeconds = 600
+            Id = "session-1",
+            UserId = "user-1",
+            DeviceSecretHash = "secret",
+            TokenHash = "hash",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
+            TimeToLiveSeconds = 600
         };
         Assert.That(await repository.CreateSessionAsync(session, default), Is.True);
         var loaded = await repository.FindSessionAsync(session.Id, default);
@@ -100,7 +104,10 @@ public sealed class EfDeviceLoginRepositoryTests
         await repository.EnsureTokenAsync(token, default);
         await repository.EnsureTokenAsync(new LoginToken
         {
-            Id = token.Id, UserId = token.UserId, ExpiresAt = expiry.AddHours(1), TimeToLiveSeconds = 14_400
+            Id = token.Id,
+            UserId = token.UserId,
+            ExpiresAt = expiry.AddHours(1),
+            TimeToLiveSeconds = 14_400
         }, default);
         var stored = await context.Tokens.AsNoTracking().SingleAsync();
         Assert.That(stored.ExpiresAt, Is.EqualTo(expiry));
@@ -115,8 +122,13 @@ public sealed class EfDeviceLoginRepositoryTests
         await using var seed = new DatabaseContext(options);
         seed.DeviceSessions.Add(new DeviceLoginSession
         {
-            Id = "session", UserId = "user", DeviceSecretHash = "secret", TokenHash = "token",
-            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10), TimeToLiveSeconds = 600, ETag = "v1"
+            Id = "session",
+            UserId = "user",
+            DeviceSecretHash = "secret",
+            TokenHash = "token",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
+            TimeToLiveSeconds = 600,
+            ETag = "v1"
         });
         await seed.SaveChangesAsync();
 

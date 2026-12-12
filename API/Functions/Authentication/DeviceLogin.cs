@@ -56,6 +56,9 @@ public sealed partial class DeviceLogin(DeviceLoginService service)
     private sealed class AttemptWindow(DateTimeOffset now)
     {
         public DateTimeOffset ExpiresAt { get; set; } = now.AddMinutes(1);
-        public int Count { get; set; }
+        public int Count
+        {
+            get; set;
+        }
     }
 }

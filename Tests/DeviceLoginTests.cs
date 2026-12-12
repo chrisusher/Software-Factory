@@ -224,8 +224,14 @@ public sealed class DeviceLoginTests
         private readonly API.Functions.DeviceLogin functions = new(service);
         private readonly FunctionContext context = CreateContext();
         public string Code { get; private set; } = string.Empty;
-        public string? ApiHost { get; private set; }
-        public int ApiPort { get; private set; }
+        public string? ApiHost
+        {
+            get; private set;
+        }
+        public int ApiPort
+        {
+            get; private set;
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -284,7 +290,10 @@ public sealed class DeviceLoginTests
 
     private sealed class FakeResponse(FunctionContext context) : HttpResponseData(context)
     {
-        public override HttpStatusCode StatusCode { get; set; }
+        public override HttpStatusCode StatusCode
+        {
+            get; set;
+        }
         public override HttpHeadersCollection Headers { get; set; } = new();
         public override Stream Body { get; set; } = new MemoryStream();
         public override HttpCookies Cookies => null!;
@@ -292,7 +301,10 @@ public sealed class DeviceLoginTests
 
     private sealed class TestClock : TimeProvider
     {
-        public DateTimeOffset Now { get; set; }
+        public DateTimeOffset Now
+        {
+            get; set;
+        }
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
@@ -300,7 +312,10 @@ public sealed class DeviceLoginTests
     {
         public Dictionary<string, DeviceLoginSession> Sessions { get; } = [];
         public List<LoginToken> Tokens { get; } = [];
-        public bool FailNextTokenWrite { get; set; }
+        public bool FailNextTokenWrite
+        {
+            get; set;
+        }
 
         public Task<AccountUser?> FindUserByEmailAsync(string email, CancellationToken cancellationToken) =>
             Task.FromResult<AccountUser?>(email.Equals("user@example.com", StringComparison.OrdinalIgnoreCase)

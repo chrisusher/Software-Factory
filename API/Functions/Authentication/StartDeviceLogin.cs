@@ -26,12 +26,18 @@ public sealed partial class DeviceLogin
             var result = await service.StartAsync(body?.Email ?? string.Empty, cancellationToken);
 
             return result is null
-                ? await RespondAsync(request, HttpStatusCode.NotFound, new { error = "Account not found." }, cancellationToken)
+                ? await RespondAsync(request, HttpStatusCode.NotFound, new
+                {
+                    error = "Account not found."
+                }, cancellationToken)
                 : await RespondAsync(request, HttpStatusCode.OK, result, cancellationToken);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new { error = "Enter a valid email address." }, cancellationToken);
+            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            {
+                error = "Enter a valid email address."
+            }, cancellationToken);
         }
     }
 

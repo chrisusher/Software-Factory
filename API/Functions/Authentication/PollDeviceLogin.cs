@@ -29,7 +29,10 @@ public sealed partial class DeviceLogin
         }
         catch (JsonException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new { error = "Invalid request." }, cancellationToken);
+            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            {
+                error = "Invalid request."
+            }, cancellationToken);
         }
     }
 
