@@ -28,16 +28,20 @@ public sealed class EfDeviceLoginRepositoryTests
         {
             Assert.That(user.GetContainer(), Is.EqualTo("Users"));
             Assert.That(user.FindProperty(nameof(AccountUser.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(user.FindProperty(nameof(AccountUser.Email))!.GetJsonPropertyName(), Is.EqualTo("email"));
+            Assert.That(user.FindProperty(nameof(AccountUser.Email))!.GetJsonPropertyName(), Is.EqualTo("Email"));
             Assert.That(session.GetContainer(), Is.EqualTo("DeviceSessions"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.UserId))!.GetJsonPropertyName(), Is.EqualTo("UserId"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.DeviceSecretHash))!.GetJsonPropertyName(), Is.EqualTo("DeviceSecretHash"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.ExpiresAt))!.GetJsonPropertyName(), Is.EqualTo("ExpiresAt"));
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(session.FindProperty(nameof(DeviceLoginSession.TokenHash))!.GetJsonPropertyName(), Is.EqualTo("tokenHash"));
+            Assert.That(session.FindProperty(nameof(DeviceLoginSession.TokenHash))!.GetJsonPropertyName(), Is.EqualTo("TokenHash"));
             Assert.That(session.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(DeviceLoginSession.Id) }));
             Assert.That(session.GetDefaultTimeToLive(), Is.EqualTo(600));
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.ETag))!.IsConcurrencyToken, Is.True);
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.ETag))!.GetJsonPropertyName(), Is.EqualTo("_etag"));
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.TimeToLiveSeconds))!.GetJsonPropertyName(), Is.EqualTo("ttl"));
             Assert.That(token.GetContainer(), Is.EqualTo("Tokens"));
+            Assert.That(token.FindProperty(nameof(LoginToken.ExpiresAt))!.GetJsonPropertyName(), Is.EqualTo("ExpiresAt"));
             Assert.That(token.FindProperty(nameof(LoginToken.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
             Assert.That(token.FindProperty(nameof(LoginToken.UserId))!.GetJsonPropertyName(), Is.EqualTo("userId"));
             Assert.That(token.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(LoginToken.UserId) }));
@@ -50,7 +54,7 @@ public sealed class EfDeviceLoginRepositoryTests
 
         var query = context.Users.Where(account => account.Email.ToLower() == "user@example.com").ToQueryString();
         Assert.That(query, Does.Contain("LOWER"));
-        Assert.That(query, Does.Contain("email"));
+        Assert.That(query, Does.Contain("Email"));
     }
 
     [Test]

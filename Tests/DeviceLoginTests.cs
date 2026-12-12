@@ -78,12 +78,13 @@ public sealed class DeviceLoginTests
             ExpiresAt = clock.Now.AddHours(4),
             TimeToLiveSeconds = 14_400
         };
-        using var tokenJson = JsonDocument.Parse(JsonSerializer.Serialize(token, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        using var tokenJson = JsonDocument.Parse(JsonSerializer.Serialize(token));
         Assert.Multiple(() =>
         {
             Assert.That(tokenJson.RootElement.GetProperty("id").GetString(), Is.EqualTo("hash"));
             Assert.That(tokenJson.RootElement.GetProperty("userId").GetString(), Is.EqualTo("user-1"));
             Assert.That(tokenJson.RootElement.GetProperty("ttl").GetInt32(), Is.EqualTo(14_400));
+            Assert.That(tokenJson.RootElement.TryGetProperty("ExpiresAt", out _), Is.True);
         });
 
         var session = new DeviceLoginSession
@@ -96,8 +97,9 @@ public sealed class DeviceLoginTests
             ETag = "private-etag",
             TimeToLiveSeconds = 600
         };
-        using var sessionJson = JsonDocument.Parse(JsonSerializer.Serialize(session, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        using var sessionJson = JsonDocument.Parse(JsonSerializer.Serialize(session));
         Assert.That(sessionJson.RootElement.TryGetProperty("_etag", out _), Is.False);
+        Assert.That(sessionJson.RootElement.GetProperty("UserId").GetString(), Is.EqualTo("user-1"));
     }
 
     [Test]

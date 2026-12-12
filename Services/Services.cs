@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Services.Authentication;
 using Services.Database;
 using Shared.Config;
 
@@ -87,7 +88,6 @@ public static class Services
                     databaseName
                 );
 
-                options.EnableSensitiveDataLogging();
 
 #if DEBUG
                 options.EnableDetailedErrors();
@@ -104,6 +104,9 @@ public static class Services
         }
 
         #region Config
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<IDeviceLoginRepository, EfDeviceLoginRepository>();
+        services.AddScoped<DeviceLoginService>();
         services.AddSingleton(functionsConfig);
         services.AddSingleton(globalConfig);
         #endregion

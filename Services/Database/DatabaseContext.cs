@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Services.Authentication;
 
 namespace Services.Database;
 
@@ -12,8 +13,37 @@ public class DatabaseContext : DbContext
     {
     }
 
+    public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
+    public DbSet<LoginToken> Tokens => Set<LoginToken>();
+    public DbSet<AccountUser> Users => Set<AccountUser>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        var session = modelBuilder.Entity<DeviceLoginSession>();
+        session.ToContainer("DeviceSessions");
+        session.HasNoDiscriminator();
+        session.HasKey(x => x.Id);
+        session.HasPartitionKey(x => x.Id);
+        session.HasDefaultTimeToLive(600);
+        session.Property(x => x.TimeToLiveSeconds).ToJsonProperty("ttl");
+        session.Property(x => x.ETag).IsETagConcurrency();
+
+        var token = modelBuilder.Entity<LoginToken>();
+        token.ToContainer("Tokens");
+        token.HasNoDiscriminator();
+        token.HasKey(x => new { x.Id, x.UserId });
+        token.HasPartitionKey(x => x.UserId);
+        token.HasDefaultTimeToLive(14_400);
+        token.Property(x => x.Id).ToJsonProperty("id");
+        token.Property(x => x.UserId).ToJsonProperty("userId");
+        token.Property(x => x.TimeToLiveSeconds).ToJsonProperty("ttl");
+
+        var user = modelBuilder.Entity<AccountUser>();
+        user.ToContainer("Users");
+        user.HasNoDiscriminator();
+        user.HasKey(x => x.Id);
+        user.HasPartitionKey(x => x.Id);
     }
 }

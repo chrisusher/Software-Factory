@@ -28,8 +28,11 @@ Set `AIFACTORY_CONFIG_DIR` to choose another directory. Protect that directory o
 Windows using the user's normal profile permissions.
 
 The Cosmos database must be available, and full integrations must be enabled.
-Provision `Users` documents with at least `id` and `email` string fields; the
-email must be unique ignoring case. Account creation is outside this feature.
+Provision `Users` documents with at least `id` and `Email` string fields; the
+email must be unique ignoring case. The application uses C# property names for
+document fields, except for Cosmos's `id` and `ttl` fields and the `Tokens`
+container's existing `/userId` partition key. Existing documents using lower-case
+field names must be migrated before switching to this model. Account creation is outside this feature.
 The AppHost provisions `Users`, `DeviceSessions` and `Tokens`; `Tokens` uses
 `/userId` as its partition key. The AppHost provisions a ten-minute default TTL
 for sessions and a four-hour default TTL for tokens. Apply the AppHost provisioning
