@@ -12,15 +12,13 @@ Azure DevOps work item updates are delivered to the API's authenticated webhook.
 
 ## Setup
 
-Deploy the Bicep environment and use its `buildsUrl` output. Publish and upload the CLI before running a pipeline (replace ACCOUNT with the deployment's storage account):
+Deploy the Bicep environment and use its `buildsUrl` output. Publish and upload the CLI before running a pipeline (replace ACCOUNT with the deployment's storage account). The script requires PowerShell, .NET, `tar`, and a signed-in Azure CLI:
 
 ```sh
-dotnet publish CLI/CLI.csproj -c Release -r linux-x64 --self-contained true -o /tmp/aifactory-publish
-tar -czf /tmp/aifactory-linux-x64.tar.gz -C /tmp/aifactory-publish .
-az storage blob upload --account-name ACCOUNT --container-name builds --name aifactory-linux-x64.tar.gz --file /tmp/aifactory-linux-x64.tar.gz --auth-mode login --overwrite
+pwsh ./Scripts/Publish-Build.ps1 -StorageAccountName ACCOUNT
 ```
 
-The upload identity needs blob write access. Replacing this blob updates the build used by subsequent pipeline runs; anyone with its URL can download it.
+The upload identity needs blob write access. The script uploads a dated archive under `builds/YYYY-MM-DD/` and updates `builds/latest/aifactory-linux-x64.tar.gz` for subsequent pipeline runs; anyone with a blob URL can download it.
 
 Set `ADO_PAT` and `AIFACTORY_WEBHOOK_PASSWORD` in the setup environment. Run:
 
