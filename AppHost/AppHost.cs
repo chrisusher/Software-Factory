@@ -1,13 +1,10 @@
 using AppHost;
-using Aspire.Hosting.ApplicationModel;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
 builder.Environment.ApplicationName = "AI-Factory";
 
-var enableFullIntegrations = bool.TryParse(
-    builder.Configuration["AI-Factory:EnableFullIntegrations"],
-    out var configuredFullIntegrations) && configuredFullIntegrations;
+var environment = builder.AddParameter("environment", false);
 
 // Azure Functions needs host storage even when the optional cloud integrations are disabled.
 var storage = builder.AddAzureStorage("storage")
@@ -30,7 +27,6 @@ var otlpProtocol = string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTE
 var api = builder.AddAzureFunctionsProject("API", "../API/API.csproj")
     .WaitFor(storage)
     .WithHostStorage(storage)
-    .WithEnvironment("AI-Factory__EnableFullIntegrations", enableFullIntegrations.ToString())
     .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", dashboardOtlpEndpoint)
     .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", otlpProtocol)
     .WithHttpHealthCheck("/api/health")
@@ -43,47 +39,46 @@ if (builder.ExecutionContext.IsRunMode)
 
 var cli = CliTerminalResources.Add(builder, api.GetEndpoint("http"));
 
-if (enableFullIntegrations)
+var blobs = storage.AddBlobs("blobs");
+storage.AddQueues("queues");
+storage.AddTables("tables");
+
+storage.AddBlobContainer("cache-container", "cache");
+
+var cosmosDb = builder.AddAzureCosmosDB("cosmosDb")
+    .WithAccessKeyAuthentication();
+
+var database = cosmosDb.AddCosmosDatabase("database", $"AI-Factory-{environment}");
+
+DeviceLoginResources.AddContainers(cosmosDb, database);
+
+var keyVault = builder.AddAzureKeyVault("AI-Factory-secrets");
+
+api.WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression);
+api.WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName);
+api.WithEnvironment("Database__Key", cosmosDb.Resource.AccountKey!);
+api.WithEnvironment("Global__Environment", environment);
+api.WithEnvironment("AI_FACTORY_SECRETS_URI", keyVault.Resource.UriExpression);
+api.WithReference(blobs);
+api.WithReference(keyVault);
+api.WithReference(database);
+
+var frontend = builder.AddBlazorWasmApp("frontend", "../Web/Web.csproj")
+    .WithReference(api)
+    .WithEnvironment("ApiBaseUrl", api.GetEndpoint("http"));
+
+var gateway = builder.AddBlazorGateway("frontend-gateway")
+    .WaitFor(api)
+    .WithExternalHttpEndpoints()
+    .WithHttpHealthCheck("/frontend/")
+    .WithBlazorClientApp(frontend);
+
+if (builder.ExecutionContext.IsRunMode)
 {
-    var environment = builder.AddParameter("environment", false);
-    var cache = builder.AddRedis("cache");
-    var blobs = storage.AddBlobs("blobs");
-    storage.AddQueues("queues");
-    storage.AddTables("tables");
-
-    var cosmosDb = builder.AddAzureCosmosDB("cosmosDb")
-        .WithAccessKeyAuthentication();
-    var database = cosmosDb.AddCosmosDatabase("database", "AI-Factory");
-    DeviceLoginResources.AddContainers(cosmosDb, database);
-
-    var keyVault = builder.AddAzureKeyVault("AI-Factory-secrets");
-
-    api.WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression);
-    api.WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName);
-    api.WithEnvironment("Database__Key", cosmosDb.Resource.AccountKey!);
-    api.WithEnvironment("Global__Environment", environment);
-    api.WithEnvironment("AI_FACTORY_SECRETS_URI", keyVault.Resource.UriExpression);
-    api.WithReference(blobs);
-    api.WithReference(cache);
-    api.WithReference(keyVault);
-    api.WithReference(database);
-
-    var frontend = builder.AddBlazorWasmApp("frontend", "../Web/Web.csproj")
-        .WithReference(api)
-        .WithEnvironment("ApiBaseUrl", api.GetEndpoint("http"));
-
-    var gateway = builder.AddBlazorGateway("frontend-gateway")
-        .WaitFor(api)
-        .WithExternalHttpEndpoints()
-        .WithHttpHealthCheck("/frontend/")
-        .WithBlazorClientApp(frontend);
-
-    if (builder.ExecutionContext.IsRunMode)
-    {
-        gateway.WithEndpoint("http", endpoint => endpoint.Port = 5133);
-    }
-
-    cli.WithEnvironment("AIFACTORY_WEB_URL", ReferenceExpression.Create($"{gateway.GetEndpoint("http")}/frontend/"));
+    gateway.WithEndpoint("http", endpoint => endpoint.Port = 5133);
 }
+
+cli.WithEnvironment("AIFACTORY_WEB_URL", ReferenceExpression.Create($"{gateway.GetEndpoint("http")}/frontend/"));
+
 
 builder.Build().Run();
