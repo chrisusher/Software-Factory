@@ -80,6 +80,26 @@ public sealed class EfDeviceLoginRepositoryTests
     }
 
     [Test]
+    public void AddServices_CloudIntegrationsDisabled_ResolvesDatabaseBackedServices()
+    {
+        var services = new ServiceCollection();
+        services.AddHttpClient();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Database:AccountEndpoint"] = "https://localhost:8081/",
+            ["Database:Key"] = "test-key",
+            ["Database:DatabaseName"] = "test"
+        }).Build();
+        services.AddSingleton<IConfiguration>(configuration);
+        global::Services.Services.AddServices(services, configuration, false);
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        using var scope = provider.CreateScope();
+        Assert.That(scope.ServiceProvider.GetRequiredService<DeviceLoginService>(), Is.Not.Null);
+        Assert.That(scope.ServiceProvider.GetRequiredService<WorkItemTriggerService>(), Is.Not.Null);
+    }
+
+    [Test]
     public async Task RepositoryFindsUsersCreatesSessionsAndDoesNotExtendTokens()
     {
         var options = new DbContextOptionsBuilder<DatabaseContext>()

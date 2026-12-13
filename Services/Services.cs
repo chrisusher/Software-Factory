@@ -74,28 +74,6 @@ public static class Services
 
             #endregion
 
-            services.AddDbContext<DatabaseContext>(options =>
-            {
-                var accountEndpoint = NormaliseCosmosAccountEndpoint(configuration["database:accountEndpoint"] ?? configuration["database__accountEndpoint"] ?? string.Empty);
-                var accountKey = configuration["Database:Key"] ?? configuration["Database__Key"] ?? string.Empty;
-
-                var databaseName = ResolveCosmosDatabaseName(configuration, globalConfig.Environment);
-
-                Console.WriteLine($"[AI-Factory] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
-
-                options.UseCosmos(
-                    accountEndpoint,
-                    accountKey,
-                    databaseName
-                );
-
-
-#if DEBUG
-                options.EnableDetailedErrors();
-                options.LogTo(Console.WriteLine, LogLevel.Information);
-#endif
-            });
-
             services.AddTransient<IStorageService>(serviceProvider =>
             {
                 var blobServiceClient = serviceProvider.GetRequiredService<BlobServiceClient>();
@@ -103,6 +81,29 @@ public static class Services
                 return new BlobStorageService(blobServiceClient);
             });
         }
+
+        services.AddDbContext<DatabaseContext>(options =>
+        {
+            var accountEndpoint = NormaliseCosmosAccountEndpoint(configuration["database:accountEndpoint"] ?? configuration["database__accountEndpoint"] ?? string.Empty);
+            var accountKey = configuration["Database:Key"] ?? configuration["Database__Key"] ?? string.Empty;
+
+            var databaseName = ResolveCosmosDatabaseName(configuration, globalConfig.Environment);
+
+            Console.WriteLine($"[AI-Factory] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
+
+            options.UseCosmos(
+                accountEndpoint,
+                accountKey,
+                databaseName
+            );
+
+
+#if DEBUG
+            options.EnableDetailedErrors();
+            options.LogTo(Console.WriteLine, LogLevel.Information);
+#endif
+        });
+
 
         #region Config
         services.AddSingleton<TimeProvider>(TimeProvider.System);
