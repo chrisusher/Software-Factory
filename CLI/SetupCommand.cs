@@ -44,7 +44,12 @@ internal static class SetupCommand
         var pool = new Option<string>("--pool")
         {
             Required = true,
-            Description = "Self-hosted agent pool with aifactory and sbx installed."
+            Description = "Self-hosted Linux agent pool with sbx installed."
+        };
+        var buildsUrl = new Option<string>("--builds-url")
+        {
+            Required = true,
+            Description = "HTTPS URL of the public builds container."
         };
         var command = new Command("ado-setup", "Set up work item investigation in Azure DevOps")
         {
@@ -54,16 +59,17 @@ internal static class SetupCommand
             branch,
             webhook,
             username,
-            pool
+            pool,
+            buildsUrl
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(repository)!,
-            result.GetValue(branch)!, result.GetValue(webhook)!, result.GetValue(username)!, result.GetValue(pool)!, cancellationToken));
+            result.GetValue(branch)!, result.GetValue(webhook)!, result.GetValue(username)!, result.GetValue(pool)!, result.GetValue(buildsUrl)!, cancellationToken));
 
         return command;
     }
 
-    private static async Task<int> RunAsync(string organization, string project, string repository, string branch, string webhook, string username, string pool, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(string organization, string project, string repository, string branch, string webhook, string username, string pool, string buildsUrl, CancellationToken cancellationToken)
     {
         var pat = Environment.GetEnvironmentVariable("ADO_PAT");
         var password = Environment.GetEnvironmentVariable("AIFACTORY_WEBHOOK_PASSWORD");
@@ -79,7 +85,8 @@ internal static class SetupCommand
             !string.IsNullOrEmpty(hookUri.UserInfo) || !string.IsNullOrEmpty(hookUri.Query) || !string.IsNullOrEmpty(hookUri.Fragment) ||
             new[] { organization, project, repository, branch, username, pool }.Any(string.IsNullOrWhiteSpace) ||
             new[] { organization, project, repository, branch, username, pool }.Any(s => s.Contains('\n') || s.Contains('\r')) ||
-            username.Contains(':'))
+            username.Contains(':') || !Uri.TryCreate(buildsUrl, UriKind.Absolute, out var buildsUri) || buildsUri.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(buildsUri.UserInfo) || !string.IsNullOrEmpty(buildsUri.Query) || !string.IsNullOrEmpty(buildsUri.Fragment) || buildsUrl.Contains('\n') || buildsUrl.Contains('\r'))
         {
             Console.Error.WriteLine("Supply valid values and an HTTPS webhook URL without credentials, query or fragment.");
 
@@ -112,7 +119,7 @@ internal static class SetupCommand
             }
 
             const string yamlPath = "/.aifactory/investigate.yml";
-            var yaml = PipelineYaml(organization, project, pool);
+            var yaml = PipelineYaml(organization, project, pool, buildsUrl.TrimEnd('/'));
             var itemUrl = $"{repoPath}/items?path={Uri.EscapeDataString(yamlPath)}&versionDescriptor.version={Uri.EscapeDataString(branchName)}&versionDescriptor.versionType=branch&$format=text&api-version=7.1";
             using var currentResponse = await client.GetAsync(itemUrl, cancellationToken);
             string? current = null;
@@ -270,7 +277,7 @@ internal static class SetupCommand
         }
     }
 
-    private static string PipelineYaml(string organization, string project, string pool) => $$$"""
+    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl) => $$$"""
         # Managed by AI Factory. Changes may be overwritten by aifactory ado-setup.
         trigger: none
         pr: none
@@ -284,10 +291,15 @@ internal static class SetupCommand
         - checkout: none
         - bash: |
             set -euo pipefail
-            aifactory investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID"
+            build_dir="$(mktemp -d)"
+            trap 'rm -rf "$build_dir"' EXIT
+            curl --fail --silent --show-error --location "$BUILDS_URL/aifactory-linux-x64.tar.gz" --output "$build_dir/build.tar.gz"
+            tar -xzf "$build_dir/build.tar.gz" -C "$build_dir"
+            "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID"
           displayName: Investigate work item
           env:
             ADO_ORGANIZATION: '{{{YamlQuote(organization)}}}'
+            BUILDS_URL: '{{{YamlQuote(buildsUrl)}}}'
             ADO_PROJECT: '{{{YamlQuote(project)}}}'
             WORK_ITEM_ID: ${{ parameters.workItemId }}
             ADO_PAT: $(ADO_PAT)

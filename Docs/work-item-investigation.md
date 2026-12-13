@@ -7,16 +7,27 @@ Azure DevOps work item updates are delivered to the API's authenticated webhook.
 - An Azure DevOps Services project, an existing Azure Repos Git repository and branch, and permission to create pipeline definitions, service hooks and commits. The setup PAT needs access to those operations; the runtime PAT needs work item read and write access. The Function PAT also needs permission to queue the pipeline.
 - A deployed API with Cosmos DB configured and the `WorkItemClaims` container provisioned. Configure `AdoWebhook__Organization`, `AdoWebhook__ProjectId`, `AdoWebhook__PipelineId`, `AdoWebhook__Pat`, `AdoWebhook__Username`, and `AdoWebhook__Password` in the Function app. `AdoWebhook__TriggerTag` defaults to `ai-factory`. Store credentials in a secret store.
 - Provision `WorkItemProviders` with partition key `/id` and `WorkItemClaims` with partition key `/providerId`. Cosmos DB does not allow changing a container's partition key in place; an existing `WorkItemClaims` container using `/id` must be migrated to a replacement container, preserving claims and adding their `providerId`, before switching the application to it.
-- A self-hosted Linux Azure Pipelines agent pool with the `aifactory` executable and Docker Sandboxes `sbx` CLI installed on PATH. Docker Cloud requires an active Docker Agentic Platform subscription. Sign into the subscribed Docker account and configure the account-scoped Codex OAuth credential once using `sbx --cloud secret set openai --oauth`; sign in with the user's ChatGPT Plus account. See [Docker cloud credentials](https://docs.docker.com/ai/sandboxes/cloud/credentials/).
+- A self-hosted Linux x64 Azure Pipelines agent pool with `curl`, `tar`, and Docker Sandboxes `sbx` CLI installed on PATH. Docker Cloud requires an active Docker Agentic Platform subscription. Sign into the subscribed Docker account and configure the account-scoped Codex OAuth credential once using `sbx --cloud secret set openai --oauth`; sign in with the user's ChatGPT Plus account. See [Docker cloud credentials](https://docs.docker.com/ai/sandboxes/cloud/credentials/).
 - A Docker personal access token with cloud sandbox access. Configure `ADO_PAT` and `DOCKER_PAT` as secret pipeline variables and `DOCKER_ID` as a pipeline variable. The PATs and OAuth credentials must belong to accounts with the necessary access.
 
 ## Setup
+
+Deploy the Bicep environment and use its `buildsUrl` output. Publish and upload the CLI before running a pipeline (replace ACCOUNT with the deployment's storage account):
+
+```sh
+dotnet publish CLI/CLI.csproj -c Release -r linux-x64 --self-contained true -o /tmp/aifactory-publish
+tar -czf /tmp/aifactory-linux-x64.tar.gz -C /tmp/aifactory-publish .
+az storage blob upload --account-name ACCOUNT --container-name builds --name aifactory-linux-x64.tar.gz --file /tmp/aifactory-linux-x64.tar.gz --auth-mode login --overwrite
+```
+
+The upload identity needs blob write access. Replacing this blob updates the build used by subsequent pipeline runs; anyone with its URL can download it.
 
 Set `ADO_PAT` and `AIFACTORY_WEBHOOK_PASSWORD` in the setup environment. Run:
 
 ```sh
 aifactory ado-setup --organization ORG --project PROJECT --repository REPO --branch BRANCH \
-  --webhook-url https://YOUR-API/api/ado/work-item-updated --webhook-user USER --pool POOL
+  --webhook-url https://YOUR-API/api/ado/work-item-updated --webhook-user USER --pool POOL \
+  --builds-url https://ACCOUNT.blob.core.windows.net/builds
 ```
 
 The command commits `.aifactory/investigate.yml` to the selected branch, creates or checks the pipeline, and creates or updates the service hook. It prints the project and pipeline IDs needed for the Function settings. Configure the Function and pipeline variables before adding the trigger tag. The setup account needs permission to update the chosen branch. Re-running setup updates the managed YAML and matching hook; it refuses to overwrite an unmanaged file or a conflicting pipeline.
