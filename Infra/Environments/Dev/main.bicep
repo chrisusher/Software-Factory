@@ -1,12 +1,14 @@
 targetScope = 'resourceGroup'
 
-@description('Azure region for development resources.')
-param location string = resourceGroup().location
+var location string = resourceGroup().location
+var environment string = 'dev'
 
 @description('Prefix used for development resource names.')
 @minLength(2)
 @maxLength(12)
-param prefix string = 'aifactorydev'
+param prefix string = 'aifactory'
+
+var fullPrefix = '${prefix}${environment}'
 
 var suffix = take(uniqueString(resourceGroup().id), 12)
 var databaseName = 'AI-Factory-Development'
@@ -14,7 +16,7 @@ var databaseName = 'AI-Factory-Development'
 module storage '../../Modules/Storage/storageAccount.bicep' = {
   name: 'storage'
   params: {
-    name: '${toLower(prefix)}${suffix}'
+    name: '${toLower(fullPrefix)}${suffix}'
     location: location
   }
 }
@@ -22,7 +24,7 @@ module storage '../../Modules/Storage/storageAccount.bicep' = {
 module cosmos '../../Modules/CosmosDB/cosmosDB.bicep' = {
   name: 'cosmos'
   params: {
-    name: '${toLower(prefix)}-${suffix}'
+    name: '${toLower(fullPrefix)}-${suffix}'
     location: location
     databaseName: databaseName
   }
@@ -31,7 +33,7 @@ module cosmos '../../Modules/CosmosDB/cosmosDB.bicep' = {
 module monitoring '../../Modules/Monitoring/applicationInsights.bicep' = {
   name: 'monitoring'
   params: {
-    name: '${prefix}-${suffix}-api'
+    name: '${fullPrefix}-${suffix}-api'
     location: location
   }
 }
@@ -39,7 +41,7 @@ module monitoring '../../Modules/Monitoring/applicationInsights.bicep' = {
 module api '../../Modules/Functions/functionApp.bicep' = {
   name: 'api'
   params: {
-    name: '${prefix}-${suffix}-api'
+    name: '${fullPrefix}-${suffix}-api'
     location: location
     storageConnectionString: storage.outputs.connectionString
     databaseKey: cosmos.outputs.key
@@ -51,3 +53,4 @@ module api '../../Modules/Functions/functionApp.bicep' = {
 
 output functionAppName string = api.outputs.name
 output functionAppUrl string = api.outputs.url
+output buildsUrl string = storage.outputs.buildsUrl

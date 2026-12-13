@@ -44,7 +44,12 @@ internal static class SetupCommand
         var pool = new Option<string>("--pool")
         {
             Required = true,
-            Description = "Self-hosted agent pool with aifactory and sbx installed."
+            Description = "Self-hosted Linux agent pool with sbx installed."
+        };
+        var buildsUrl = new Option<string>("--builds-url")
+        {
+            Required = true,
+            Description = "HTTPS URL of the public builds container."
         };
         var command = new Command("ado-setup", "Set up work item investigation in Azure DevOps")
         {
@@ -54,16 +59,17 @@ internal static class SetupCommand
             branch,
             webhook,
             username,
-            pool
+            pool,
+            buildsUrl
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(repository)!,
-            result.GetValue(branch)!, result.GetValue(webhook)!, result.GetValue(username)!, result.GetValue(pool)!, cancellationToken));
+            result.GetValue(branch)!, result.GetValue(webhook)!, result.GetValue(username)!, result.GetValue(pool)!, result.GetValue(buildsUrl)!, cancellationToken));
 
         return command;
     }
 
-    private static async Task<int> RunAsync(string organization, string project, string repository, string branch, string webhook, string username, string pool, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(string organization, string project, string repository, string branch, string webhook, string username, string pool, string buildsUrl, CancellationToken cancellationToken)
     {
         var pat = Environment.GetEnvironmentVariable("ADO_PAT");
         var password = Environment.GetEnvironmentVariable("AIFACTORY_WEBHOOK_PASSWORD");
@@ -79,7 +85,8 @@ internal static class SetupCommand
             !string.IsNullOrEmpty(hookUri.UserInfo) || !string.IsNullOrEmpty(hookUri.Query) || !string.IsNullOrEmpty(hookUri.Fragment) ||
             new[] { organization, project, repository, branch, username, pool }.Any(string.IsNullOrWhiteSpace) ||
             new[] { organization, project, repository, branch, username, pool }.Any(s => s.Contains('\n') || s.Contains('\r')) ||
-            username.Contains(':'))
+            username.Contains(':') || !Uri.TryCreate(buildsUrl, UriKind.Absolute, out var buildsUri) || buildsUri.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(buildsUri.UserInfo) || !string.IsNullOrEmpty(buildsUri.Query) || !string.IsNullOrEmpty(buildsUri.Fragment) || buildsUrl.Contains('\n') || buildsUrl.Contains('\r'))
         {
             Console.Error.WriteLine("Supply valid values and an HTTPS webhook URL without credentials, query or fragment.");
 
@@ -112,63 +119,8 @@ internal static class SetupCommand
             }
 
             const string yamlPath = "/.aifactory/investigate.yml";
-            var yaml = PipelineYaml(organization, project, pool);
-            var itemUrl = $"{repoPath}/items?path={Uri.EscapeDataString(yamlPath)}&versionDescriptor.version={Uri.EscapeDataString(branchName)}&versionDescriptor.versionType=branch&$format=text&api-version=7.1";
-            using var currentResponse = await client.GetAsync(itemUrl, cancellationToken);
-            string? current = null;
-
-            if (currentResponse.IsSuccessStatusCode)
-            {
-                current = await currentResponse.Content.ReadAsStringAsync(cancellationToken);
-
-                if (!current.StartsWith("# Managed by AI Factory", StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"{yamlPath} already exists and is not managed by AI Factory.");
-                }
-            }
-            else if (currentResponse.StatusCode != HttpStatusCode.NotFound)
-            {
-                currentResponse.EnsureSuccessStatusCode();
-            }
-
-            if (!string.Equals(current?.Replace("\r\n", "\n"), yaml.Replace("\r\n", "\n"), StringComparison.Ordinal))
-            {
-                var push = new
-                {
-                    refUpdates = new[]
-                    {
-                        new
-                        {
-                            name = refName,
-                            oldObjectId = match.GetProperty("objectId").GetString()
-                        }
-                    },
-                    commits = new[]
-                    {
-                        new
-                        {
-                            comment = "Configure AI Factory investigation pipeline",
-                            changes = new[]
-                            {
-                                new
-                                {
-                                    changeType = current is null ? "add" : "edit",
-                                    item = new
-                                    {
-                                        path = yamlPath
-                                    },
-                                    newContent = new
-                                    {
-                                        content = yaml,
-                                        contentType = "rawtext"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                };
-                await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);
-            }
+            var yaml = PipelineYaml(organization, project, pool, buildsUrl.TrimEnd('/'));
+            await UpdatePipelineYamlAsync(client, repoPath, branchName, refName, match.GetProperty("objectId").GetString()!, yamlPath, yaml, cancellationToken);
 
             const string pipelineName = "AI Factory Investigation";
             var pipelines = await GetJsonAsync(client, $"{projectPath}/_apis/pipelines?api-version=7.1", cancellationToken);
@@ -270,30 +222,87 @@ internal static class SetupCommand
         }
     }
 
-    private static string PipelineYaml(string organization, string project, string pool) => $$$"""
-        # Managed by AI Factory. Changes may be overwritten by aifactory ado-setup.
-        trigger: none
-        pr: none
-        parameters:
-        - name: workItemId
-          type: string
-          default: '0'
-        pool:
-          name: '{{{YamlQuote(pool)}}}'
-        steps:
-        - checkout: none
-        - bash: |
-            set -euo pipefail
-            aifactory investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID"
-          displayName: Investigate work item
-          env:
-            ADO_ORGANIZATION: '{{{YamlQuote(organization)}}}'
-            ADO_PROJECT: '{{{YamlQuote(project)}}}'
-            WORK_ITEM_ID: ${{ parameters.workItemId }}
-            ADO_PAT: $(ADO_PAT)
-            DOCKER_ID: $(DOCKER_ID)
-            DOCKER_PAT: $(DOCKER_PAT)
-        """ + "\n";
+    internal static async Task UpdatePipelineYamlAsync(HttpClient client, string repoPath, string branchName, string refName, string oldObjectId, string yamlPath, string yaml, CancellationToken cancellationToken)
+    {
+        var itemUrl = $"{repoPath}/items?path={Uri.EscapeDataString(yamlPath)}&versionDescriptor.version={Uri.EscapeDataString(branchName)}&versionDescriptor.versionType=branch&$format=text&api-version=7.1";
+        using var currentResponse = await client.GetAsync(itemUrl, cancellationToken);
+        string? current = null;
+
+        if (currentResponse.IsSuccessStatusCode)
+        {
+            current = await currentResponse.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!current.StartsWith("# Managed by AI Factory", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"{yamlPath} already exists and is not managed by AI Factory.");
+            }
+        }
+        else if (currentResponse.StatusCode != HttpStatusCode.NotFound)
+        {
+            currentResponse.EnsureSuccessStatusCode();
+        }
+
+        if (!string.Equals(current?.Replace("\r\n", "\n"), yaml.Replace("\r\n", "\n"), StringComparison.Ordinal))
+        {
+            var push = new
+            {
+                refUpdates = new[]
+                {
+                new
+                {
+                    name = refName,
+                    oldObjectId = oldObjectId
+                }
+                },
+                commits = new[]
+                {
+                new
+                {
+                    comment = "Configure AI Factory investigation pipeline",
+                    changes = new[]
+                    {
+                        new
+                        {
+                        changeType = current is null ? "add" : "edit",
+                        item = new
+                        {
+                            path = yamlPath
+                        },
+                        newContent = new
+                        {
+                            content = yaml,
+                            contentType = "rawtext"
+                        }
+                        }
+                    }
+                }
+                }
+            };
+            await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);
+            Console.WriteLine($"Committed {yamlPath} to {refName}.");
+        }
+
+        else
+        {
+            Console.WriteLine($"{yamlPath} is already up to date on {refName}.");
+        }
+    }
+
+    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl)
+    {
+        using var stream = typeof(SetupCommand).Assembly.GetManifestResourceStream("CLI.investigate.yml")
+            ?? throw new InvalidOperationException("The investigation pipeline template is missing.");
+        using var reader = new StreamReader(stream);
+        var values = new Dictionary<string, string>
+        {
+            ["__POOL__"] = YamlQuote(pool),
+            ["__ORGANIZATION__"] = YamlQuote(organization),
+            ["__PROJECT__"] = YamlQuote(project),
+            ["__BUILDS_URL__"] = YamlQuote(buildsUrl)
+        };
+
+        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__", match => values[match.Value]);
+    }
 
     private static string YamlQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 

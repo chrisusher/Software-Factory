@@ -1,0 +1,48 @@
+# Managed by AI Factory. Changes may be overwritten by aifactory ado-setup.
+trigger: none
+
+pr: none
+
+parameters:
+  - name: workItemId
+    type: string
+    default: "0"
+
+pool:
+  name: "__POOL__"
+
+steps:
+  - checkout: none
+
+  - bash: |
+      set -euo pipefail
+      curl --fail --silent --show-error --location https://get.docker.com | sudo REPO_ONLY=1 sh
+      sudo apt-get install -y docker-sbx
+    displayName: Install Docker Sandboxes CLI
+
+  - bash: |
+      set -euo pipefail
+      build_dir="$(mktemp -d)"
+      trap 'rm -rf "$build_dir"' EXIT
+      curl --fail --silent --show-error --location "$BUILDS_URL/latest/aifactory-linux-x64.tar.gz" --output "$build_dir/build.tar.gz"
+      tar -xzf "$build_dir/build.tar.gz" -C "$build_dir"
+      chmod +x "$build_dir/aifactory"
+      echo "##vso[task.setvariable variable=AI_FACTORY_BUILD_DIR]$build_dir"
+      trap - EXIT
+    displayName: Download AI Factory CLI
+    env:
+      BUILDS_URL: "__BUILDS_URL__"
+
+  - bash: |
+      set -euo pipefail
+      build_dir="$AI_FACTORY_BUILD_DIR"
+      trap 'rm -rf "$build_dir"' EXIT
+      "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID"
+    displayName: Investigate work item
+    env:
+      ADO_ORGANIZATION: "__ORGANIZATION__"
+      ADO_PROJECT: "__PROJECT__"
+      WORK_ITEM_ID: ${{ parameters.workItemId }}
+      ADO_PAT: $(ADO_PAT)
+      DOCKER_ID: $(DOCKER_ID)
+      DOCKER_PAT: $(DOCKER_PAT)

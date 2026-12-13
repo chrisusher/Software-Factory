@@ -6,6 +6,9 @@ builder.Environment.ApplicationName = "AI-Factory";
 
 var environment = builder.AddParameter("environment", false);
 
+var adoPat = builder.AddParameter("ado-pat", true);
+var webhookPassword = builder.AddParameter("ado-webhook-password", true);
+
 // Azure Functions needs host storage even when the optional cloud integrations are disabled.
 var storage = builder.AddAzureStorage("storage")
     .RunAsEmulator(azurite =>
@@ -78,7 +81,8 @@ if (builder.ExecutionContext.IsRunMode)
     gateway.WithEndpoint("http", endpoint => endpoint.Port = 5133);
 }
 
+cli.WithEnvironment("ADO_PAT", adoPat);
 cli.WithEnvironment("AIFACTORY_WEB_URL", ReferenceExpression.Create($"{gateway.GetEndpoint("http")}/frontend/"));
-
+cli.WithEnvironment("AIFACTORY_WEBHOOK_PASSWORD", webhookPassword);
 
 builder.Build().Run();
