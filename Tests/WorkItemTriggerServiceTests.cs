@@ -1,7 +1,9 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using NUnit.Framework;
+using Services.Database;
 using Services.WorkItems;
 
 namespace Tests;
@@ -9,6 +11,18 @@ namespace Tests;
 [TestFixture]
 public class WorkItemTriggerServiceTests
 {
+    [Test]
+    public async Task ClaimStoresNormalizedProviderId()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var context = new DatabaseContext(options);
+        var repository = new EfWorkItemClaimRepository(context);
+
+        Assert.That(await repository.TryClaimAsync(new WorkItemReference("Azure-DevOps", "org", "project", "1"), default), Is.True);
+        Assert.That((await context.WorkItemClaims.SingleAsync()).ProviderId, Is.EqualTo("azure-devops"));
+    }
+
     [TestCase("", "ai-factory", true)]
     [TestCase("other", "other; AI-FACTORY", true)]
     [TestCase("ai-factory", "ai-factory; other", false)]

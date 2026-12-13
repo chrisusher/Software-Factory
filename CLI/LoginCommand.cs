@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Shared.Authentication;
 
@@ -7,8 +6,8 @@ namespace CLI;
 
 internal static class LoginCommand
 {
-    private const string DefaultApiUrl = "http://localhost:7071/";
-    private const string DefaultWebUrl = "http://localhost:5133/frontend/";
+    private const string DEFAULT_API_URL = "http://localhost:7071/";
+    private const string DEFAULT_WEB_URL = "http://localhost:5133/frontend/";
 
     public static Task<int> InvokeAsync(string[] args, HttpMessageHandler? handler = null) =>
         CreateRootCommand(handler).Parse(args).InvokeAsync();
@@ -24,11 +23,16 @@ internal static class LoginCommand
         var login = new Command("login", "Sign in using a device code") { email, apiUrl, webUrl };
         login.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(email)!,
-            result.GetValue(apiUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? DefaultApiUrl,
-            result.GetValue(webUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_WEB_URL") ?? DefaultWebUrl,
+            result.GetValue(apiUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? DEFAULT_API_URL,
+            result.GetValue(webUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_WEB_URL") ?? DEFAULT_WEB_URL,
             cancellationToken, handler));
 
-        return new RootCommand("AI Factory") { login, SetupCommand.CreateCommand(), InvestigateCommand.Create() };
+        return new RootCommand("AI Factory")
+        {
+            login,
+            SetupCommand.CreateCommand(),
+            InvestigateCommand.Create()
+        };
     }
 
     private static async Task<int> RunAsync(string email, string? apiUrl, string? webUrl, CancellationToken cancellationToken, HttpMessageHandler? handler)

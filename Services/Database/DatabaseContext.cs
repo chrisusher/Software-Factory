@@ -17,6 +17,7 @@ public class DatabaseContext : DbContext
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
+    public DbSet<WorkItemProvider> WorkItemProviders => Set<WorkItemProvider>();
     public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -48,10 +49,17 @@ public class DatabaseContext : DbContext
         user.HasKey(x => x.Id);
         user.HasPartitionKey(x => x.Id);
 
+        var provider = modelBuilder.Entity<WorkItemProvider>();
+        provider.ToContainer("WorkItemProviders");
+        provider.HasNoDiscriminator();
+        provider.HasKey(x => x.Id);
+        provider.HasPartitionKey(x => x.Id);
+
         var claim = modelBuilder.Entity<WorkItemClaim>();
         claim.ToContainer("WorkItemClaims");
         claim.HasNoDiscriminator();
-        claim.HasKey(x => x.Id);
-        claim.HasPartitionKey(x => x.Id);
+        claim.HasKey(x => new { x.Id, x.ProviderId });
+        claim.HasPartitionKey(x => x.ProviderId);
+        claim.Property(x => x.ProviderId).ToJsonProperty("providerId");
     }
 }

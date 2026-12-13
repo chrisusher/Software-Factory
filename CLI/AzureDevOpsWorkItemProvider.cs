@@ -1,19 +1,22 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
+using Shared.Enums;
 
 namespace CLI;
 
 internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
 {
-    private readonly HttpClient client;
+    private readonly HttpClient _client;
 
     public AzureDevOpsWorkItemProvider(string organization, string project, string pat)
     {
-        client = new HttpClient { BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/") };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}")));
+        _client = new HttpClient
+        {
+            BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/")
+        };
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}")));
     }
 
     public async Task<InvestigationWorkItem> GetAsync(int id, CancellationToken cancellationToken)
@@ -25,7 +28,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
 
     private async Task<JsonNode> GetItemAsync(int id, CancellationToken cancellationToken)
     {
-        using var response = await client.GetAsync($"_apis/wit/workitems/{id}?api-version=7.1", cancellationToken);
+        using var response = await _client.GetAsync($"_apis/wit/workitems/{id}?api-version=7.1", cancellationToken);
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken)
@@ -35,7 +38,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
     public async Task AddCommentAsync(int id, string text, CancellationToken cancellationToken)
     {
         var html = HtmlEncoder.Default.Encode(text).Replace("\n", "<br>");
-        using var response = await client.PostAsJsonAsync($"_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4", new
+        using var response = await _client.PostAsJsonAsync($"_apis/wit/workItems/{id}/comments?api-version=7.1-preview.4", new
         {
             text = html
         }, cancellationToken);
@@ -48,6 +51,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
         {
             var item = await GetItemAsync(id, cancellationToken);
             var revision = item["rev"]?.GetValue<int>() ?? throw new InvalidOperationException("Work item revision is missing.");
+
             var tags = (item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty)
                 .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Where(tag => !tag.Equals("ai-factory-running", StringComparison.OrdinalIgnoreCase) &&
@@ -60,10 +64,25 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
                     InvestigationStatus.Failed => "ai-factory-failed",
                     _ => throw new ArgumentOutOfRangeException(nameof(status))
                 });
+
             using var request = new HttpRequestMessage(HttpMethod.Patch, $"_apis/wit/workitems/{id}?api-version=7.1");
-            request.Content = JsonContent.Create(new object[] { new { op = "test", path = "/rev", value = revision }, new { op = "add", path = "/fields/System.Tags", value = string.Join("; ", tags) } });
+            request.Content = JsonContent.Create(new object[]
+            {
+                new
+                {
+                    op = "test",
+                    path = "/rev",
+                    value = revision
+                },
+                new
+                {
+                    op = "add",
+                    path = "/fields/System.Tags",
+                    value = string.Join("; ", tags)
+                }
+            });
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
-            using var response = await client.SendAsync(request, cancellationToken);
+            using var response = await _client.SendAsync(request, cancellationToken);
 
             if (response.IsSuccessStatusCode)
             {
@@ -79,5 +98,5 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
         throw new InvalidOperationException("Could not update work item status after concurrent changes.");
     }
 
-    public void Dispose() => client.Dispose();
+    public void Dispose() => _client.Dispose();
 }

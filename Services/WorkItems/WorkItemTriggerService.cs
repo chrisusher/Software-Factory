@@ -1,7 +1,5 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 
 namespace Services.WorkItems;
@@ -49,9 +47,12 @@ public sealed class AzureDevOpsWorkItemProvider(WorkItemTriggerService workflow,
     {
         var pipelineId = Required("PipelineId");
         var pat = Required("Pat");
+
         using var client = clients.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(":" + pat)));
+
         var url = $"https://dev.azure.com/{Uri.EscapeDataString(item.Organization)}/{Uri.EscapeDataString(item.Project)}/_apis/pipelines/{Uri.EscapeDataString(pipelineId)}/runs?api-version=7.1";
+
         using var response = await client.PostAsJsonAsync(url, new
         {
             templateParameters = new

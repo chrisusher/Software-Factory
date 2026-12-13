@@ -4,35 +4,35 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
-using AIFactory.Formatting;
+using Shared.Enums;
 
 namespace AIFactory.Formatting;
 
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class BlankLineBeforeReturnAnalyzer : DiagnosticAnalyzer
 {
-    public const string DiagnosticId = "AT0001";
-    public const string BlankLineBeforeControlStatementDiagnosticId = "AT0002";
+    public const string DIAGNOSTIC_ID = "AT0001";
+    public const string BLANK_LINE_BEFORE_CONTROL_STATEMENT_DIAGNOSTIC_ID = "AT0002";
 
-    public const string ActionProperty = "Action";
+    public const string ACTION_PROPERTY = "Action";
 
-    private static readonly DiagnosticDescriptor Rule = new(
-        DiagnosticId,
+    private static readonly DiagnosticDescriptor _rule = new(
+        DIAGNOSTIC_ID,
         "Blank line before return",
         "{0}",
         "Formatting",
         DiagnosticSeverity.Info,
         isEnabledByDefault: true);
 
-    private static readonly DiagnosticDescriptor BlankLineBeforeControlStatementRule = new(
-        BlankLineBeforeControlStatementDiagnosticId,
+    private static readonly DiagnosticDescriptor _blankLineBeforeControlStatementRule = new(
+        BLANK_LINE_BEFORE_CONTROL_STATEMENT_DIAGNOSTIC_ID,
         "Blank line before control statement",
         "{0}",
         "Formatting",
         DiagnosticSeverity.Info,
         isEnabledByDefault: true);
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule, BlankLineBeforeControlStatementRule];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [_rule, _blankLineBeforeControlStatementRule];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -68,9 +68,9 @@ public sealed class BlankLineBeforeReturnAnalyzer : DiagnosticAnalyzer
         if (!hasBlankLineBefore)
         {
             context.ReportDiagnostic(Diagnostic.Create(
-                BlankLineBeforeControlStatementRule,
+                _blankLineBeforeControlStatementRule,
                 keyword.GetLocation(),
-                ImmutableDictionary<string, string?>.Empty.Add(ActionProperty, BlankLineAction.Insert.ToString()),
+                ImmutableDictionary<string, string?>.Empty.Add(ACTION_PROPERTY, BlankLineAction.Insert.ToString()),
                 "Add a blank line before this control statement."));
         }
     }
@@ -152,7 +152,7 @@ public sealed class BlankLineBeforeReturnAnalyzer : DiagnosticAnalyzer
 
     private static void Report(SyntaxNodeAnalysisContext context, ReturnStatementSyntax statement, BlankLineAction action, string message)
     {
-        var properties = ImmutableDictionary<string, string?>.Empty.Add(ActionProperty, action.ToString());
-        context.ReportDiagnostic(Diagnostic.Create(Rule, statement.ReturnKeyword.GetLocation(), properties, message));
+        var properties = ImmutableDictionary<string, string?>.Empty.Add(ACTION_PROPERTY, action.ToString());
+        context.ReportDiagnostic(Diagnostic.Create(_rule, statement.ReturnKeyword.GetLocation(), properties, message));
     }
 }

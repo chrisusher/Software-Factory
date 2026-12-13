@@ -17,6 +17,7 @@ public sealed record WorkItemReference(string Provider, string Organization, str
 public sealed class WorkItemClaim
 {
     public string Id { get; set; } = string.Empty;
+    public string ProviderId { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt
     {
         get; set;
@@ -27,8 +28,13 @@ public sealed class EfWorkItemClaimRepository(DatabaseContext context) : IWorkIt
 {
     public async Task<bool> TryClaimAsync(WorkItemReference item, CancellationToken cancellationToken)
     {
-        var key = System.Text.Json.JsonSerializer.Serialize(new[] { item.Provider.ToLowerInvariant(), item.Organization.ToLowerInvariant(), item.Project.ToLowerInvariant(), item.Id });
-        var claim = new WorkItemClaim { Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))), CreatedAt = DateTimeOffset.UtcNow };
+        var key = JsonSerializer.Serialize(new[] { item.Provider.ToLowerInvariant(), item.Organization.ToLowerInvariant(), item.Project.ToLowerInvariant(), item.Id });
+        var claim = new WorkItemClaim
+        {
+            Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))),
+            ProviderId = item.Provider.ToLowerInvariant(),
+            CreatedAt = DateTimeOffset.UtcNow
+        };
         context.WorkItemClaims.Add(claim);
 
         try

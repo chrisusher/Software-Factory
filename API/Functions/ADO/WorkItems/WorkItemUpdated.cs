@@ -4,11 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 using Services.WorkItems;
 
-namespace API.Functions.WorkItems;
+namespace API.Functions.ADO.WorkItems;
 
 public sealed class WorkItemUpdated(AzureDevOpsWorkItemProvider service, IConfiguration configuration, ILogger<WorkItemUpdated> logger)
 {

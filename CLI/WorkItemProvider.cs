@@ -1,11 +1,8 @@
+using Shared.Enums;
+
 namespace CLI;
 
 internal sealed record InvestigationWorkItem(string? Title, string? Description);
-
-internal enum InvestigationStatus
-{
-    Running, Completed, Failed
-}
 
 internal interface IWorkItemProvider : IDisposable
 {

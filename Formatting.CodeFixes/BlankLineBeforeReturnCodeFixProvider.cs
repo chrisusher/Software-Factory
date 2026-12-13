@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Text;
 using AIFactory.Formatting;
+using Shared.Enums;
 
 namespace AIFactory.Formatting.CodeFixes;
 
@@ -12,20 +13,20 @@ namespace AIFactory.Formatting.CodeFixes;
 public sealed class BlankLineBeforeReturnCodeFixProvider : CodeFixProvider
 {
     public override ImmutableArray<string> FixableDiagnosticIds =>
-        [BlankLineBeforeReturnAnalyzer.DiagnosticId, BlankLineBeforeReturnAnalyzer.BlankLineBeforeControlStatementDiagnosticId];
+        [BlankLineBeforeReturnAnalyzer.DIAGNOSTIC_ID, BlankLineBeforeReturnAnalyzer.BLANK_LINE_BEFORE_CONTROL_STATEMENT_DIAGNOSTIC_ID];
 
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
 
     public override Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var diagnostic = context.Diagnostics[0];
-        var actionValue = diagnostic.Properties[BlankLineBeforeReturnAnalyzer.ActionProperty];
+        var actionValue = diagnostic.Properties[BlankLineBeforeReturnAnalyzer.ACTION_PROPERTY];
 
         var action = Enum.TryParse<BlankLineAction>(actionValue, out var parsedAction)
             ? parsedAction
             : throw new InvalidOperationException("The blank-line diagnostic has an invalid action.");
 
-        var isControlStatementDiagnostic = diagnostic.Id == BlankLineBeforeReturnAnalyzer.BlankLineBeforeControlStatementDiagnosticId;
+        var isControlStatementDiagnostic = diagnostic.Id == BlankLineBeforeReturnAnalyzer.BLANK_LINE_BEFORE_CONTROL_STATEMENT_DIAGNOSTIC_ID;
         var title = action == BlankLineAction.Insert
             ? isControlStatementDiagnostic ? "Add blank line before control statement" : "Add blank line before return"
             : "Remove blank line before return";

@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -12,14 +11,51 @@ internal static class SetupCommand
 {
     public static Command CreateCommand()
     {
-        var organization = new Option<string>("--organization") { Required = true, Description = "Azure DevOps organization name." };
-        var project = new Option<string>("--project") { Required = true, Description = "Azure DevOps project name or ID." };
-        var repository = new Option<string>("--repository") { Required = true, Description = "Existing Azure Repos Git repository name or ID." };
-        var branch = new Option<string>("--branch") { Required = true, Description = "Existing branch for the pipeline YAML." };
-        var webhook = new Option<string>("--webhook-url") { Required = true, Description = "HTTPS URL of the deployed work item webhook Function." };
-        var username = new Option<string>("--webhook-user") { Required = true, Description = "Webhook basic authentication username." };
-        var pool = new Option<string>("--pool") { Required = true, Description = "Self-hosted agent pool with aifactory and sbx installed." };
-        var command = new Command("ado-setup", "Set up work item investigation in Azure DevOps") { organization, project, repository, branch, webhook, username, pool };
+        var organization = new Option<string>("--organization")
+        {
+            Required = true,
+            Description = "Azure DevOps organization name."
+        };
+        var project = new Option<string>("--project")
+        {
+            Required = true,
+            Description = "Azure DevOps project name or ID."
+        };
+        var repository = new Option<string>("--repository")
+        {
+            Required = true,
+            Description = "Existing Azure Repos Git repository name or ID."
+        };
+        var branch = new Option<string>("--branch")
+        {
+            Required = true,
+            Description = "Existing branch for the pipeline YAML."
+        };
+        var webhook = new Option<string>("--webhook-url")
+        {
+            Required = true,
+            Description = "HTTPS URL of the deployed work item webhook Function."
+        };
+        var username = new Option<string>("--webhook-user")
+        {
+            Required = true,
+            Description = "Webhook basic authentication username."
+        };
+        var pool = new Option<string>("--pool")
+        {
+            Required = true,
+            Description = "Self-hosted agent pool with aifactory and sbx installed."
+        };
+        var command = new Command("ado-setup", "Set up work item investigation in Azure DevOps")
+        {
+            organization,
+            project,
+            repository,
+            branch,
+            webhook,
+            username,
+            pool
+        };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(repository)!,
             result.GetValue(branch)!, result.GetValue(webhook)!, result.GetValue(username)!, result.GetValue(pool)!, cancellationToken));
@@ -52,7 +88,11 @@ internal static class SetupCommand
 
         try
         {
-            using var client = new HttpClient { BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/"), Timeout = TimeSpan.FromSeconds(60) };
+            using var client = new HttpClient
+            {
+                BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/"),
+                Timeout = TimeSpan.FromSeconds(60)
+            };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}")));
             var projectPath = Uri.EscapeDataString(project);
             var projectJson = await GetJsonAsync(client, $"_apis/projects/{projectPath}?api-version=7.1", cancellationToken);
@@ -95,8 +135,37 @@ internal static class SetupCommand
             {
                 var push = new
                 {
-                    refUpdates = new[] { new { name = refName, oldObjectId = match.GetProperty("objectId").GetString() } },
-                    commits = new[] { new { comment = "Configure AI Factory investigation pipeline", changes = new[] { new { changeType = current is null ? "add" : "edit", item = new { path = yamlPath }, newContent = new { content = yaml, contentType = "rawtext" } } } } }
+                    refUpdates = new[]
+                    {
+                        new
+                        {
+                            name = refName,
+                            oldObjectId = match.GetProperty("objectId").GetString()
+                        }
+                    },
+                    commits = new[]
+                    {
+                        new
+                        {
+                            comment = "Configure AI Factory investigation pipeline",
+                            changes = new[]
+                            {
+                                new
+                                {
+                                    changeType = current is null ? "add" : "edit",
+                                    item = new
+                                    {
+                                        path = yamlPath
+                                    },
+                                    newContent = new
+                                    {
+                                        content = yaml,
+                                        contentType = "rawtext"
+                                    }
+                                }
+                            }
+                        }
+                    }
                 };
                 await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);
             }
@@ -238,7 +307,10 @@ internal static class SetupCommand
 
     private static async Task<JsonElement> SendJsonAsync(HttpClient client, HttpMethod method, string url, object body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, url)
+        {
+            Content = JsonContent.Create(body)
+        };
         using var response = await client.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 

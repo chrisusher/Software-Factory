@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Services.Authentication;
 using Services.Database;
+using Services.WorkItems;
 
 namespace Tests;
 
@@ -23,6 +24,8 @@ public sealed class EfDeviceLoginRepositoryTests
         var user = model.FindEntityType(typeof(AccountUser))!;
         var session = model.FindEntityType(typeof(DeviceLoginSession))!;
         var token = model.FindEntityType(typeof(LoginToken))!;
+        var claim = model.FindEntityType(typeof(WorkItemClaim))!;
+        var provider = model.FindEntityType(typeof(WorkItemProvider))!;
 
         Assert.Multiple(() =>
         {
@@ -46,6 +49,13 @@ public sealed class EfDeviceLoginRepositoryTests
             Assert.That(token.FindProperty(nameof(LoginToken.UserId))!.GetJsonPropertyName(), Is.EqualTo("userId"));
             Assert.That(token.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(LoginToken.UserId) }));
             Assert.That(token.GetDefaultTimeToLive(), Is.EqualTo(14_400));
+            Assert.That(claim.GetContainer(), Is.EqualTo("WorkItemClaims"));
+            Assert.That(provider.GetContainer(), Is.EqualTo("WorkItemProviders"));
+            Assert.That(provider.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(WorkItemProvider.Id) }));
+            Assert.That(provider.FindProperty(nameof(WorkItemProvider.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
+            Assert.That(provider.GetDiscriminatorPropertyName(), Is.Null);
+            Assert.That(claim.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(WorkItemClaim.ProviderId) }));
+            Assert.That(claim.FindProperty(nameof(WorkItemClaim.ProviderId))!.GetJsonPropertyName(), Is.EqualTo("providerId"));
             Assert.That(token.FindProperty(nameof(LoginToken.TimeToLiveSeconds))!.GetJsonPropertyName(), Is.EqualTo("ttl"));
             Assert.That(user.GetDiscriminatorPropertyName(), Is.Null);
             Assert.That(session.GetDiscriminatorPropertyName(), Is.Null);

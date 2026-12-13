@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using Shared.Enums;
 
 namespace CLI;
 
@@ -7,10 +8,24 @@ internal static class InvestigateCommand
 {
     public static Command Create()
     {
-        var organization = new Option<string>("--organization") { Required = true };
-        var project = new Option<string>("--project") { Required = true };
-        var itemId = new Option<int>("--work-item-id") { Required = true };
-        var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox") { organization, project, itemId };
+        var organization = new Option<string>("--organization")
+        {
+            Required = true
+        };
+        var project = new Option<string>("--project")
+        {
+            Required = true
+        };
+        var itemId = new Option<int>("--work-item-id")
+        {
+            Required = true
+        };
+        var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox")
+        {
+            organization,
+            project,
+            itemId
+        };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(itemId), cancellationToken));
 
@@ -102,7 +117,13 @@ internal static class InvestigateCommand
 
     private static async Task<string> RunProcessAsync(string[] arguments, string? input, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo("sbx") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var start = new ProcessStartInfo("sbx")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
 
         foreach (var argument in arguments)
         {
