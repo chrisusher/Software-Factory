@@ -28,7 +28,7 @@ internal static class LoginCommand
             result.GetValue(webUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_WEB_URL") ?? DefaultWebUrl,
             cancellationToken, handler));
 
-        return new RootCommand("AI Factory") { login };
+        return new RootCommand("AI Factory") { login, SetupCommand.CreateCommand(), InvestigateCommand.Create() };
     }
 
     private static async Task<int> RunAsync(string email, string? apiUrl, string? webUrl, CancellationToken cancellationToken, HttpMessageHandler? handler)

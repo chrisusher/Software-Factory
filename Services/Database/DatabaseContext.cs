@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Services.Authentication;
+using Services.WorkItems;
 
 namespace Services.Database;
 
@@ -16,6 +17,7 @@ public class DatabaseContext : DbContext
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
+    public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -45,5 +47,11 @@ public class DatabaseContext : DbContext
         user.HasNoDiscriminator();
         user.HasKey(x => x.Id);
         user.HasPartitionKey(x => x.Id);
+
+        var claim = modelBuilder.Entity<WorkItemClaim>();
+        claim.ToContainer("WorkItemClaims");
+        claim.HasNoDiscriminator();
+        claim.HasKey(x => x.Id);
+        claim.HasPartitionKey(x => x.Id);
     }
 }
