@@ -13,6 +13,8 @@ public static class DeviceLoginResources
         database.AddContainer("device-sessions", "/id", "DeviceSessions");
         database.AddContainer("tokens", "/userId", "Tokens");
         database.AddContainer("users", "/id", "Users");
+        database.AddContainer("work-item-providers", "/id", "WorkItemProviders");
+        database.AddContainer("work-item-claims", "/providerId", "WorkItemClaims");
 
         cosmosDb.ConfigureInfrastructure(infrastructure =>
         {

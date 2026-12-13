@@ -19,6 +19,8 @@ public sealed class DeviceLoginProvisioningTests
         var template = cosmos.Resource.GetBicepTemplateString();
         var tokens = Regex.Match(template, @"(?ms)^resource tokens\s.*?(?=^resource\s|^output\s|\z)").Value;
         var sessions = Regex.Match(template, @"(?ms)^resource device_sessions\s.*?(?=^resource\s|^output\s|\z)").Value;
+        var providers = Regex.Match(template, @"(?ms)^resource work_item_providers\s.*?(?=^resource\s|^output\s|\z)").Value;
+        var claims = Regex.Match(template, @"(?ms)^resource work_item_claims\s.*?(?=^resource\s|^output\s|\z)").Value;
         Assert.Multiple(() =>
         {
             Assert.That(template, Does.Contain("'Users'"));
@@ -28,6 +30,10 @@ public sealed class DeviceLoginProvisioningTests
             Assert.That(sessions, Does.Contain("'DeviceSessions'"));
             Assert.That(sessions, Does.Contain("'/id'"));
             Assert.That(sessions, Does.Contain("defaultTtl: 600"));
+            Assert.That(providers, Does.Contain("'WorkItemProviders'"));
+            Assert.That(providers, Does.Contain("'/id'"));
+            Assert.That(claims, Does.Contain("'WorkItemClaims'"));
+            Assert.That(claims, Does.Contain("'/providerId'"));
         });
     }
 }

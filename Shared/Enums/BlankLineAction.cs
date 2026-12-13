@@ -1,4 +1,8 @@
-namespace AIFactory.Formatting;
+#if NET10_0_OR_GREATER
+using System.Text.Json.Serialization;
+#endif
+
+namespace Shared.Enums;
 
 #if NET10_0_OR_GREATER
 [JsonConverter(typeof(JsonStringEnumConverter<BlankLineAction>))]

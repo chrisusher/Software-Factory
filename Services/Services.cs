@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Services.Authentication;
 using Services.Database;
+using Services.WorkItems;
 using Shared.Config;
 
 namespace Services;
@@ -107,6 +108,9 @@ public static class Services
         services.AddSingleton<TimeProvider>(TimeProvider.System);
         services.AddScoped<IDeviceLoginRepository, EfDeviceLoginRepository>();
         services.AddScoped<DeviceLoginService>();
+        services.AddScoped<IWorkItemClaimRepository, EfWorkItemClaimRepository>();
+        services.AddScoped<WorkItemTriggerService>();
+        services.AddScoped<AzureDevOpsWorkItemProvider>();
         services.AddSingleton(functionsConfig);
         services.AddSingleton(globalConfig);
         #endregion

@@ -33,3 +33,5 @@ Run the same commands without `--verify-no-changes` to apply available fixes.
 ## CLI
 
 The CLI project builds an `aifactory` executable. Run `aifactory login user@example.com` to start a device login. See [device login setup](Docs/device-login.md) for configuration and account requirements.
+
+For Azure DevOps work item investigations, see [work item investigation setup](Docs/work-item-investigation.md).
