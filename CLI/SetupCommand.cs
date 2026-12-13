@@ -277,35 +277,21 @@ internal static class SetupCommand
         }
     }
 
-    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl) => $$$"""
-        # Managed by AI Factory. Changes may be overwritten by aifactory ado-setup.
-        trigger: none
-        pr: none
-        parameters:
-        - name: workItemId
-          type: string
-          default: '0'
-        pool:
-          name: '{{{YamlQuote(pool)}}}'
-        steps:
-        - checkout: none
-        - bash: |
-            set -euo pipefail
-            build_dir="$(mktemp -d)"
-            trap 'rm -rf "$build_dir"' EXIT
-            curl --fail --silent --show-error --location "$BUILDS_URL/aifactory-linux-x64.tar.gz" --output "$build_dir/build.tar.gz"
-            tar -xzf "$build_dir/build.tar.gz" -C "$build_dir"
-            "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID"
-          displayName: Investigate work item
-          env:
-            ADO_ORGANIZATION: '{{{YamlQuote(organization)}}}'
-            BUILDS_URL: '{{{YamlQuote(buildsUrl)}}}'
-            ADO_PROJECT: '{{{YamlQuote(project)}}}'
-            WORK_ITEM_ID: ${{ parameters.workItemId }}
-            ADO_PAT: $(ADO_PAT)
-            DOCKER_ID: $(DOCKER_ID)
-            DOCKER_PAT: $(DOCKER_PAT)
-        """ + "\n";
+    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl)
+    {
+        using var stream = typeof(SetupCommand).Assembly.GetManifestResourceStream("CLI.investigate.yml")
+            ?? throw new InvalidOperationException("The investigation pipeline template is missing.");
+        using var reader = new StreamReader(stream);
+        var values = new Dictionary<string, string>
+        {
+            ["__POOL__"] = YamlQuote(pool),
+            ["__ORGANIZATION__"] = YamlQuote(organization),
+            ["__PROJECT__"] = YamlQuote(project),
+            ["__BUILDS_URL__"] = YamlQuote(buildsUrl)
+        };
+
+        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__", match => values[match.Value]);
+    }
 
     private static string YamlQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);
 
