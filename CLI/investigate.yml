@@ -11,6 +11,11 @@ steps:
 - checkout: none
 - bash: |
     set -euo pipefail
+    curl --fail --silent --show-error --location https://get.docker.com | sudo REPO_ONLY=1 sh
+    sudo apt-get install -y docker-sbx
+  displayName: Install Docker Sandboxes CLI
+- bash: |
+    set -euo pipefail
     build_dir="$(mktemp -d)"
     trap 'rm -rf "$build_dir"' EXIT
     curl --fail --silent --show-error --location "$BUILDS_URL/latest/aifactory-linux-x64.tar.gz" --output "$build_dir/build.tar.gz"

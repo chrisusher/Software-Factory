@@ -120,62 +120,7 @@ internal static class SetupCommand
 
             const string yamlPath = "/.aifactory/investigate.yml";
             var yaml = PipelineYaml(organization, project, pool, buildsUrl.TrimEnd('/'));
-            var itemUrl = $"{repoPath}/items?path={Uri.EscapeDataString(yamlPath)}&versionDescriptor.version={Uri.EscapeDataString(branchName)}&versionDescriptor.versionType=branch&$format=text&api-version=7.1";
-            using var currentResponse = await client.GetAsync(itemUrl, cancellationToken);
-            string? current = null;
-
-            if (currentResponse.IsSuccessStatusCode)
-            {
-                current = await currentResponse.Content.ReadAsStringAsync(cancellationToken);
-
-                if (!current.StartsWith("# Managed by AI Factory", StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException($"{yamlPath} already exists and is not managed by AI Factory.");
-                }
-            }
-            else if (currentResponse.StatusCode != HttpStatusCode.NotFound)
-            {
-                currentResponse.EnsureSuccessStatusCode();
-            }
-
-            if (!string.Equals(current?.Replace("\r\n", "\n"), yaml.Replace("\r\n", "\n"), StringComparison.Ordinal))
-            {
-                var push = new
-                {
-                    refUpdates = new[]
-                    {
-                        new
-                        {
-                            name = refName,
-                            oldObjectId = match.GetProperty("objectId").GetString()
-                        }
-                    },
-                    commits = new[]
-                    {
-                        new
-                        {
-                            comment = "Configure AI Factory investigation pipeline",
-                            changes = new[]
-                            {
-                                new
-                                {
-                                    changeType = current is null ? "add" : "edit",
-                                    item = new
-                                    {
-                                        path = yamlPath
-                                    },
-                                    newContent = new
-                                    {
-                                        content = yaml,
-                                        contentType = "rawtext"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                };
-                await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);
-            }
+            await UpdatePipelineYamlAsync(client, repoPath, branchName, refName, match.GetProperty("objectId").GetString()!, yamlPath, yaml, cancellationToken);
 
             const string pipelineName = "AI Factory Investigation";
             var pipelines = await GetJsonAsync(client, $"{projectPath}/_apis/pipelines?api-version=7.1", cancellationToken);
@@ -274,6 +219,72 @@ internal static class SetupCommand
             Console.Error.WriteLine($"Setup failed: {ex.Message}");
 
             return 1;
+        }
+    }
+
+    internal static async Task UpdatePipelineYamlAsync(HttpClient client, string repoPath, string branchName, string refName, string oldObjectId, string yamlPath, string yaml, CancellationToken cancellationToken)
+    {
+        var itemUrl = $"{repoPath}/items?path={Uri.EscapeDataString(yamlPath)}&versionDescriptor.version={Uri.EscapeDataString(branchName)}&versionDescriptor.versionType=branch&$format=text&api-version=7.1";
+        using var currentResponse = await client.GetAsync(itemUrl, cancellationToken);
+        string? current = null;
+
+        if (currentResponse.IsSuccessStatusCode)
+        {
+            current = await currentResponse.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!current.StartsWith("# Managed by AI Factory", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"{yamlPath} already exists and is not managed by AI Factory.");
+            }
+        }
+        else if (currentResponse.StatusCode != HttpStatusCode.NotFound)
+        {
+            currentResponse.EnsureSuccessStatusCode();
+        }
+
+        if (!string.Equals(current?.Replace("\r\n", "\n"), yaml.Replace("\r\n", "\n"), StringComparison.Ordinal))
+        {
+            var push = new
+            {
+                refUpdates = new[]
+                {
+                new
+                {
+                    name = refName,
+                    oldObjectId = oldObjectId
+                }
+                },
+                commits = new[]
+                {
+                new
+                {
+                    comment = "Configure AI Factory investigation pipeline",
+                    changes = new[]
+                    {
+                        new
+                        {
+                        changeType = current is null ? "add" : "edit",
+                        item = new
+                        {
+                            path = yamlPath
+                        },
+                        newContent = new
+                        {
+                            content = yaml,
+                            contentType = "rawtext"
+                        }
+                        }
+                    }
+                }
+                }
+            };
+            await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);
+            Console.WriteLine($"Committed {yamlPath} to {refName}.");
+        }
+
+        else
+        {
+            Console.WriteLine($"{yamlPath} is already up to date on {refName}.");
         }
     }
 
