@@ -10,8 +10,12 @@ For every code change, run these steps in order from the repository root:
 1. Build the solution:
 
    ```sh
-   dotnet build AI-Factory.slnx --configuration Release --no-restore
+   dotnet build AI-Factory.slnx --configuration Release --no-restore --warnaserror
    ```
+
+   The build must complete with zero warnings and zero errors. Fix every
+   warning before continuing; `--warnaserror` makes the build fail if a warning
+   remains.
 
 2. Apply both repository formatters:
 
