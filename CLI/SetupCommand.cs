@@ -119,7 +119,7 @@ internal static class SetupCommand
             }
 
             const string yamlPath = "/.aifactory/investigate.yml";
-            var yaml = PipelineYaml(organization, project, pool, buildsUrl.TrimEnd('/'));
+            var yaml = PipelineYaml(organization, project, pool, buildsUrl.TrimEnd('/'), repoName, branchName);
             await UpdatePipelineYamlAsync(client, repoPath, branchName, refName, match.GetProperty("objectId").GetString()!, yamlPath, yaml, cancellationToken);
 
             const string pipelineName = "AI Factory Investigation";
@@ -288,7 +288,7 @@ internal static class SetupCommand
         }
     }
 
-    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl)
+    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl, string repository, string branch)
     {
         using var stream = typeof(SetupCommand).Assembly.GetManifestResourceStream("CLI.investigate.yml")
             ?? throw new InvalidOperationException("The investigation pipeline template is missing.");
@@ -298,10 +298,12 @@ internal static class SetupCommand
             ["__POOL__"] = YamlQuote(pool),
             ["__ORGANIZATION__"] = YamlQuote(organization),
             ["__PROJECT__"] = YamlQuote(project),
-            ["__BUILDS_URL__"] = YamlQuote(buildsUrl)
+            ["__BUILDS_URL__"] = YamlQuote(buildsUrl),
+            ["__REPOSITORY__"] = YamlQuote(repository),
+            ["__BRANCH__"] = YamlQuote(branch)
         };
 
-        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__", match => values[match.Value]);
+        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__|__REPOSITORY__|__BRANCH__", match => values[match.Value]);
     }
 
     private static string YamlQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);

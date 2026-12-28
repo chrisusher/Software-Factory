@@ -27,6 +27,16 @@ public class AzureDevOpsWorkItemProviderTests
         });
     }
 
+    [TestCase("other; ai-factory:implementer", "implementer", true)]
+    [TestCase("ai-factory:planner; ai-factory:implementer", "implementer", false)]
+    [TestCase("ai-factory:planner", "implementer", false)]
+    [TestCase(null, "implementer", false)]
+    public async Task HandoffRequiresExactlyOneMatchingAgentTag(string? tags, string agent, bool expected)
+    {
+        using var provider = new AzureDevOpsWorkItemProvider("org", "project", "pat", new WorkItemHandler(tags));
+        Assert.That(await provider.HasAgentTagAsync(42, agent, CancellationToken.None), Is.EqualTo(expected));
+    }
+
     private sealed class WorkItemHandler(string? tags) : HttpMessageHandler
     {
         public string? PatchBody

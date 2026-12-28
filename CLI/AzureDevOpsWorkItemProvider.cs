@@ -33,6 +33,15 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             ?? throw new InvalidOperationException("Azure DevOps returned an empty work item.");
     }
 
+    public async Task<bool> HasAgentTagAsync(int id, string agent, CancellationToken cancellationToken)
+    {
+        var item = await GetItemAsync(id, cancellationToken);
+        var tags = item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty;
+        var agentTags = tags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(tag => tag.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return agentTags.Length == 1 && agentTags[0].Equals("ai-factory:" + agent, StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task AddCommentAsync(int id, string text, CancellationToken cancellationToken)
     {
         var html = HtmlEncoder.Default.Encode(text).Replace("\n", "<br>");

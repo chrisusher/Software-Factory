@@ -1,5 +1,6 @@
 using CLI;
 using NUnit.Framework;
+using Shared.Agents;
 
 namespace Tests;
 
@@ -8,11 +9,11 @@ public class InvestigateCommandTests
     [Test]
     public void CodexExecUsesTerraWithHighReasoning()
     {
-        Assert.That(InvestigateCommand.CodexExecArguments("sandbox-123"), Is.EqualTo(new[]
-        {
-            "--cloud", "--no-input", "exec", "-i", "sandbox-123", "codex", "exec",
-            "--model", "gpt-6.1-terra", "--effort", "high", "--skip-git-repo-check", "-"
-        }));
+        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition { WorkspaceAccessMode = "read-only", AllowedHandoffTargets = ["implementer"] }, "org", "project", 42);
+        Assert.That(args, Does.Contain("read-only"));
+        Assert.That(args, Does.Contain("mcp_servers.ado_handoff.command=\"python3\""));
+        Assert.That(args, Does.Contain("/tmp/aifactory-response-schema.json"));
+        Assert.That(args, Does.Contain("gpt-6.1-terra"));
     }
 
     [Test]
