@@ -1,4 +1,5 @@
 @inject IJSRuntime JS
+@inject ILogger<NavMenu> Logger
 @implements IAsyncDisposable
 
 <div class="top-row ps-3 navbar navbar-dark">
@@ -38,7 +39,14 @@
     {
         if (firstRender)
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/NavMenu.razor.js");
+            try
+            {
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Layout/NavMenu.razor.js");
+            }
+            catch (JSException ex)
+            {
+                Logger.LogWarning(ex, "Unable to load the navigation menu script");
+            }
         }
     }
 

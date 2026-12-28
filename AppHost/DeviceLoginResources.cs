@@ -10,6 +10,7 @@ public static class DeviceLoginResources
         IResourceBuilder<AzureCosmosDBResource> cosmosDb,
         IResourceBuilder<AzureCosmosDBDatabaseResource> database)
     {
+        database.AddContainer("agent-definitions", "/id", "AgentDefinitions");
         database.AddContainer("device-sessions", "/id", "DeviceSessions");
         database.AddContainer("tokens", "/userId", "Tokens");
         database.AddContainer("users", "/id", "Users");

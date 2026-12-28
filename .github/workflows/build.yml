@@ -13,12 +13,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - name: Restore solution
         run: dotnet restore AI-Factory.slnx
+      - name: Restore Azure Functions extensions
+        run: dotnet restore API/API.csproj
       - name: Build solution
         run: dotnet build AI-Factory.slnx --configuration Release --no-restore
       - name: Verify C# whitespace formatting

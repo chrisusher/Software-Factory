@@ -33,6 +33,12 @@ public sealed class ThemeManager : IAsyncDisposable
         try
         {
             var module = await GetModuleAsync();
+
+            if (module is null)
+            {
+                return;
+            }
+
             var savedTheme = await module.InvokeAsync<string?>("getSavedTheme");
 
             if (savedTheme == "dark" || savedTheme == "light")
@@ -89,8 +95,11 @@ public sealed class ThemeManager : IAsyncDisposable
         try
         {
             var theme = _isDarkMode ? "dark" : "light";
-            var module = await GetModuleAsync();
-            await module.InvokeVoidAsync("applyTheme", theme);
+
+            if (await GetModuleAsync() is { } module)
+            {
+                await module.InvokeVoidAsync("applyTheme", theme);
+            }
         }
         catch (Exception ex)
         {
@@ -103,8 +112,11 @@ public sealed class ThemeManager : IAsyncDisposable
         try
         {
             var theme = _isDarkMode ? "dark" : "light";
-            var module = await GetModuleAsync();
-            await module.InvokeVoidAsync("saveTheme", theme);
+
+            if (await GetModuleAsync() is { } module)
+            {
+                await module.InvokeVoidAsync("saveTheme", theme);
+            }
         }
         catch (Exception ex)
         {
@@ -120,9 +132,16 @@ public sealed class ThemeManager : IAsyncDisposable
         }
     }
 
-    private async Task<IJSObjectReference> GetModuleAsync()
+    private async Task<IJSObjectReference?> GetModuleAsync()
     {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
+        }
+        catch (JSException ex)
+        {
+            _logger.LogError(ex, "Unable to load the theme script");
+        }
 
         return _module;
     }

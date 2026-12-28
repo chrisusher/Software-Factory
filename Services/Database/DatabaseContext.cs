@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Shared.Agents;
 using Services.Authentication;
 using Services.WorkItems;
 
@@ -14,6 +15,7 @@ public class DatabaseContext : DbContext
     {
     }
 
+    public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
@@ -23,6 +25,17 @@ public class DatabaseContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        var agent = modelBuilder.Entity<AgentDefinition>();
+        agent.ToContainer("AgentDefinitions");
+        agent.HasNoDiscriminator();
+        agent.HasKey(x => x.Id);
+        agent.HasPartitionKey(x => x.Id);
+        agent.Property(x => x.Id).ToJsonProperty("id");
+        agent.Property(x => x.Description).ToJsonProperty("description");
+        agent.Property(x => x.Instructions).ToJsonProperty("instructions");
+        agent.Property(x => x.WorkspaceAccessMode).ToJsonProperty("workspaceAccessMode");
+        agent.PrimitiveCollection(x => x.AllowedHandoffTargets).ToJsonProperty("allowedHandoffTargets");
 
         var session = modelBuilder.Entity<DeviceLoginSession>();
         session.ToContainer("DeviceSessions");
@@ -61,5 +74,6 @@ public class DatabaseContext : DbContext
         claim.HasKey(x => new { x.Id, x.ProviderId });
         claim.HasPartitionKey(x => x.ProviderId);
         claim.Property(x => x.ProviderId).ToJsonProperty("providerId");
+
     }
 }
