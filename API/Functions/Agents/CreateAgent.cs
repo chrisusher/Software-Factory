@@ -15,6 +15,7 @@ public sealed partial class AgentRegistryFunctions
         CancellationToken cancellationToken)
     {
         AgentDefinition? definition;
+
         try
         {
             definition = await JsonSerializer.DeserializeAsync<AgentDefinition>(request.Body, JsonOptions, cancellationToken);

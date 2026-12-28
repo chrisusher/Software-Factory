@@ -45,6 +45,7 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
     public async Task<AgentCreationResult> CreateAsync(AgentDefinition? definition, CancellationToken cancellationToken)
     {
         var validationError = Validate(definition);
+
         if (definition is null || validationError is not null)
         {
             return new(AgentCreationStatus.Invalid, validationError);
