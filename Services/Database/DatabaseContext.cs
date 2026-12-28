@@ -33,7 +33,7 @@ public class DatabaseContext : DbContext
         agent.HasPartitionKey(x => x.Id);
         agent.Property(x => x.Id).ToJsonProperty("id");
         agent.Property(x => x.Description).ToJsonProperty("description");
-        agent.Property(x => x.Instructions).ToJsonProperty("instructions");
+        agent.Ignore(x => x.Instructions);
         agent.Property(x => x.InstructionsBlobPath).ToJsonProperty("instructionsBlobPath");
         agent.Property(x => x.WorkspaceAccessMode).ToJsonProperty("workspaceAccessMode");
         agent.PrimitiveCollection(x => x.AllowedHandoffTargets).ToJsonProperty("allowedHandoffTargets");

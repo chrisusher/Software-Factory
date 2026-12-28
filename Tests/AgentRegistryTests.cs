@@ -77,22 +77,24 @@ public sealed class AgentRegistryTests
         Assert.That(handoffToCustomAgent.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
-    [Test]
-    public async Task List_LegacyInlineInstructions_ReturnsInstructions()
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task List_MissingBlobPath_RejectsStoredAgent(string? blobPath)
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions());
         context.AgentDefinitions.Add(new AgentDefinition
         {
-            Id = "legacy",
-            Description = "Legacy agent",
-            Instructions = "Existing instructions",
+            Id = "reviewer",
+            Description = "Review changes",
+            Instructions = "Inline instructions are not used",
+            InstructionsBlobPath = blobPath,
             WorkspaceAccessMode = AgentDefinition.ReadOnly
         });
         await context.SaveChangesAsync();
-        var response = await CreateFunctions(context).List(CreateRequest(), default);
-        using var document = ReadJson(response);
-        var legacy = document.RootElement.EnumerateArray().Single(agent => agent.GetProperty("id").GetString() == "legacy");
-        Assert.That(legacy.GetProperty("instructions").GetString(), Is.EqualTo("Existing instructions"));
+        var error = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateFunctions(context).List(CreateRequest(), default));
+        Assert.That(error!.Message, Does.Contain("reviewer").And.Contain("instructions blob path"));
     }
 
     [Test]
@@ -207,6 +209,7 @@ public sealed class AgentRegistryTests
             Assert.That(agent.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(AgentDefinition.Id) }));
             Assert.That(agent.FindProperty(nameof(AgentDefinition.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
             Assert.That(agent.FindProperty(nameof(AgentDefinition.InstructionsBlobPath))!.GetJsonPropertyName(), Is.EqualTo("instructionsBlobPath"));
+            Assert.That(agent.FindProperty(nameof(AgentDefinition.Instructions)), Is.Null);
             Assert.That(agent.FindProperty(nameof(AgentDefinition.AllowedHandoffTargets))!.GetElementType()!.ClrType, Is.EqualTo(typeof(string)));
         });
     }

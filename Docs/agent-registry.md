@@ -4,8 +4,8 @@ The registry shares reusable agent definitions across repositories. Aspire and
 the development Bicep template provision the `AgentDefinitions` Cosmos DB
 container with partition key `/id` and the private `agent-instructions` blob
 container. The API stores each new agent's instruction contents in a blob and
-stores the blob path in its Cosmos document as `instructionsBlobPath`. Existing
-documents with inline instructions remain readable. The API requires
+stores the blob path in its Cosmos document as `instructionsBlobPath`. Stored
+agent definitions must have a blob path. The API requires
 `ConnectionStrings:Storage` or `AzureWebJobsStorage` to access the container.
 
 | Request | Azure Function | Success |
@@ -58,5 +58,6 @@ aifactory agents create reviewer --description "Review changes" \
 ```
 
 Repeat `--handoff-to` for multiple targets. The list shows each ID, access
-mode, and description. The registry validates IDs and handoff targets. The file contents are uploaded
-by the registry API to Blob Storage; the CLI does not need storage credentials.
+mode, and description. The registry validates IDs and handoff targets. The file
+contents are uploaded by the registry API to Blob Storage; the CLI does not
+need storage credentials.

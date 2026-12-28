@@ -20,10 +20,12 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
         {
             var agent = agents[index];
 
-            if (agent.InstructionsBlobPath is not null)
+            if (string.IsNullOrWhiteSpace(agent.InstructionsBlobPath))
             {
-                agents[index] = CopyWithInstructions(agent, await instructionsStore.ReadAsync(agent.InstructionsBlobPath, cancellationToken));
+                throw new InvalidOperationException($"Agent '{agent.Id}' has no instructions blob path.");
             }
+
+            agents[index] = CopyWithInstructions(agent, await instructionsStore.ReadAsync(agent.InstructionsBlobPath, cancellationToken));
         }
 
         agents.AddRange(
