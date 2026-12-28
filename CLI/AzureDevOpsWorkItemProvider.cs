@@ -42,6 +42,73 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
         return agentTags.Length == 1 && agentTags[0].Equals("ai-factory:" + agent, StringComparison.OrdinalIgnoreCase);
     }
 
+    public async Task<AgentHandoff?> GetHandoffAsync(int id, CancellationToken cancellationToken)
+    {
+        string? continuation = null;
+        do
+        {
+            var path = $"_apis/wit/workitems/{id}/comments?$top=200&order=desc&api-version=7.1-preview.4";
+            if (continuation is not null)
+            {
+                path += "&continuationToken=" + Uri.EscapeDataString(continuation);
+            }
+            using var response = await _client.GetAsync(path, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            var page = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Azure DevOps returned an empty comment page.");
+            foreach (var comment in page["comments"]?.AsArray() ?? throw new InvalidOperationException("Azure DevOps returned no comments array."))
+            {
+                var state = AgentHandoffTicket.Parse(comment?["text"]?.GetValue<string>());
+                if (state is not null)
+                {
+                    return state;
+                }
+            }
+            continuation = page["continuationToken"]?.GetValue<string>();
+        } while (!string.IsNullOrEmpty(continuation));
+
+        return null;
+    }
+
+    public async Task WriteHandoffAsync(int id, AgentHandoff handoff, CancellationToken cancellationToken)
+    {
+        // The comment is durable before changing the tag that starts another pipeline.
+        await AddCommentAsync(id, AgentHandoffTicket.Format(handoff), cancellationToken);
+        await SetAgentTagAsync(id, handoff.Target, cancellationToken);
+    }
+
+    public async Task SetAgentTagAsync(int id, string agent, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var item = await GetItemAsync(id, cancellationToken);
+            var revision = item["rev"]?.GetValue<int>() ?? throw new InvalidOperationException("Work item revision is missing.");
+            var currentTags = item["fields"]?["System.Tags"]?.GetValue<string>();
+            var tags = (currentTags ?? string.Empty)
+                .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(tag => !tag.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase))
+                .Append("ai-factory:" + agent);
+            using var request = new HttpRequestMessage(HttpMethod.Patch, $"_apis/wit/workitems/{id}?api-version=7.1");
+            request.Content = JsonContent.Create(new object[]
+            {
+                new { op = "test", path = "/rev", value = revision },
+                new { op = currentTags is null ? "add" : "replace", path = "/fields/System.Tags", value = string.Join("; ", tags) }
+            });
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
+            using var response = await _client.SendAsync(request, cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                return;
+            }
+            if ((int)response.StatusCode is not (400 or 409 or 412))
+            {
+                response.EnsureSuccessStatusCode();
+            }
+        }
+
+        throw new InvalidOperationException("Could not update work item agent tag after concurrent changes.");
+    }
+
     public async Task AddCommentAsync(int id, string text, CancellationToken cancellationToken)
     {
         var html = HtmlEncoder.Default.Encode(text).Replace("\n", "<br>");

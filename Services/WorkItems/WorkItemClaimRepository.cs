@@ -12,7 +12,7 @@ public interface IWorkItemClaimRepository
     Task<bool> TryClaimAsync(WorkItemReference item, CancellationToken cancellationToken);
 }
 
-public sealed record WorkItemReference(string Provider, string Organization, string Project, string Id);
+public sealed record WorkItemReference(string Provider, string Organization, string Project, string Id, string? TriggerId = null, string? Agent = null);
 
 public sealed class WorkItemClaim
 {
@@ -28,7 +28,9 @@ public sealed class EfWorkItemClaimRepository(DatabaseContext context) : IWorkIt
 {
     public async Task<bool> TryClaimAsync(WorkItemReference item, CancellationToken cancellationToken)
     {
-        var key = JsonSerializer.Serialize(new[] { item.Provider.ToLowerInvariant(), item.Organization.ToLowerInvariant(), item.Project.ToLowerInvariant(), item.Id });
+        var key = item.TriggerId is null
+            ? JsonSerializer.Serialize(new[] { item.Provider.ToLowerInvariant(), item.Organization.ToLowerInvariant(), item.Project.ToLowerInvariant(), item.Id })
+            : JsonSerializer.Serialize(new[] { item.Provider.ToLowerInvariant(), item.Organization.ToLowerInvariant(), item.Project.ToLowerInvariant(), item.Id, item.TriggerId });
         var claim = new WorkItemClaim
         {
             Id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))),

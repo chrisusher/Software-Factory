@@ -20,7 +20,7 @@ $datedBlob = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd/HHmmss-fffffff") 
 
 try {
     New-Item -ItemType Directory -Path $publishDirectory -Force | Out-Null
-    & dotnet publish (Join-Path $repositoryRoot 'CLI/CLI.csproj') --configuration Release --runtime linux-x64 --self-contained true --output $publishDirectory
+    & dotnet publish (Join-Path $repositoryRoot 'CLI/CLI.csproj') --configuration Release --runtime linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output $publishDirectory
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
 
     & tar -czf $archivePath -C $publishDirectory .

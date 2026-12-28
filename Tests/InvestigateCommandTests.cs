@@ -11,7 +11,7 @@ public class InvestigateCommandTests
     {
         var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition { WorkspaceAccessMode = "read-only", AllowedHandoffTargets = ["implementer"] }, "org", "project", 42);
         Assert.That(args, Does.Contain("read-only"));
-        Assert.That(args, Does.Contain("mcp_servers.ado_handoff.command=\"python3\""));
+        Assert.That(args, Does.Contain("mcp_servers.ado_handoff.command=\"/tmp/aifactory-handoff\""));
         Assert.That(args, Does.Contain("/tmp/aifactory-response-schema.json"));
         Assert.That(args, Does.Contain("gpt-6.1-terra"));
     }
@@ -103,6 +103,50 @@ public class InvestigateCommandTests
             Assert.That(stderr.ToString(), Is.EqualTo("model access denied"));
             Assert.That(error!.Message, Does.Contain("exit code 9"));
         });
+    }
+
+    [Test]
+    public async Task SandboxUploadStreamsBinaryWithoutTextConversion()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("This process test requires /bin/sh and sha256sum.");
+        }
+
+        byte[] bytes = [0, 255, 128, 10, 0, 42];
+        using var input = new MemoryStream(bytes);
+        var result = await InvestigateCommand.RunProcessAsync("/bin/sh", ["-c", "sha256sum"], null, null, null, CancellationToken.None, input);
+        var expected = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+        Assert.That(result, Does.StartWith(expected));
+    }
+
+    [Test]
+    public async Task CommittedHandoffRemainsRecognizedWhenRecipientHasAlreadyHandedOn()
+    {
+        var saved = new AgentHandoff("implementer", "Implement", "No deployment", new InvestigationWorkItem("title", "description"), ["planner", "reviewer", "implementer"]);
+        using var provider = new HandoffProvider(saved, true);
+        Assert.That(await InvestigateCommand.IsHandoffCommittedAsync(provider, 42, ["planner"], "reviewer", default), Is.True);
+        Assert.That(await InvestigateCommand.IsHandoffCommittedAsync(provider, 42, ["planner"], "other", default), Is.False);
+    }
+
+    [Test]
+    public async Task StateWithoutMatchingTagIsNotACommittedHandoff()
+    {
+        var saved = new AgentHandoff("reviewer", "Review", "No code", new InvestigationWorkItem("title", "description"), ["planner", "reviewer"]);
+        using var provider = new HandoffProvider(saved, false);
+        Assert.That(await InvestigateCommand.IsHandoffCommittedAsync(provider, 42, ["planner"], "reviewer", default), Is.False);
+    }
+
+    private sealed class HandoffProvider(AgentHandoff state, bool tagMatches) : IWorkItemProvider
+    {
+        public Task<AgentHandoff?> GetHandoffAsync(int id, CancellationToken cancellationToken) => Task.FromResult<AgentHandoff?>(state);
+        public Task<bool> HasAgentTagAsync(int id, string agent, CancellationToken cancellationToken) => Task.FromResult(tagMatches && agent == state.Target);
+        public Task<InvestigationWorkItem> GetAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task AddCommentAsync(int id, string text, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetStatusAsync(int id, Shared.Enums.InvestigationStatus status, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class SignalingWriter : StringWriter

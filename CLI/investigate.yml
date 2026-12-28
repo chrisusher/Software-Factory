@@ -7,6 +7,12 @@ parameters:
   - name: workItemId
     type: string
     default: "0"
+  - name: agentId
+    type: string
+    default: "planner"
+  - name: handoffRevision
+    type: string
+    default: "0"
 
 pool:
   name: "__POOL__"
@@ -37,7 +43,7 @@ steps:
       set -euo pipefail
       build_dir="$AI_FACTORY_BUILD_DIR"
       trap 'rm -rf "$build_dir"' EXIT
-      "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --branch "$ADO_BRANCH"
+      "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --branch "$ADO_BRANCH" --agent "$AGENT_ID" --handoff-revision "$HANDOFF_REVISION"
     displayName: Investigate work item
     env:
       ADO_ORGANIZATION: "__ORGANIZATION__"
@@ -47,6 +53,8 @@ steps:
       AIFACTORY_API_URL: $(AIFACTORY_API_URL)
       AIFACTORY_LIST_AGENTS_KEY: $(AIFACTORY_LIST_AGENTS_KEY)
       WORK_ITEM_ID: ${{ parameters.workItemId }}
+      AGENT_ID: ${{ parameters.agentId }}
+      HANDOFF_REVISION: ${{ parameters.handoffRevision }}
       ADO_PAT: $(ADO_PAT)
       DOCKER_ID: $(DOCKER_ID)
       DOCKER_PAT: $(DOCKER_PAT)

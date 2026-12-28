@@ -30,22 +30,23 @@ internal static class InvestigateCommand
         var repository = new Option<string>("--repository") { Required = true };
         var branch = new Option<string>("--branch") { Required = true };
         var startAgent = new Option<string>("--agent") { Description = "Starting agent (default: planner)." };
+        var handoffRevision = new Option<int>("--handoff-revision") { Description = "Work item revision that triggered this handoff." };
         var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox")
         {
             organization,
             project,
-            itemId, repository, branch, startAgent
+            itemId, repository, branch, startAgent, handoffRevision
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(itemId),
-            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", cancellationToken));
+            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", result.GetValue(handoffRevision), cancellationToken));
 
         return command;
     }
 
-    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, int handoffRevision, CancellationToken cancellationToken)
     {
-        if (itemId <= 0 || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(branch) || string.IsNullOrWhiteSpace(startAgent))
+        if (handoffRevision < 0 || itemId <= 0 || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(branch) || string.IsNullOrWhiteSpace(startAgent))
         {
             Console.Error.WriteLine("Organization, project, and a positive work item ID are required.");
 
@@ -67,11 +68,24 @@ internal static class InvestigateCommand
         var sandbox = $"aifactory-{itemId}-{Guid.NewGuid():N}";
         string? sandboxId = null;
         var sandboxAttempted = false;
+        var sessionStarted = false;
+        string[]? baselineVisited = null;
         Console.WriteLine($"Docker sandbox name: {sandbox}");
 
         try
         {
             var item = await provider.GetAsync(itemId, cancellationToken);
+            AgentHandoff? handoff = null;
+            if (handoffRevision > 0)
+            {
+                handoff = await provider.GetHandoffAsync(itemId, cancellationToken)
+                    ?? throw new InvalidOperationException("The work item has no saved handoff state.");
+                if (handoff.Target != startAgent || !await provider.HasAgentTagAsync(itemId, startAgent, cancellationToken))
+                {
+                    Console.WriteLine("This handoff event is stale; the work item has moved to another agent.");
+                    return 0;
+                }
+            }
             var agents = await AgentOrchestrator.LoadRegistryAsync(cancellationToken);
             await provider.SetStatusAsync(itemId, InvestigationStatus.Running, cancellationToken);
             await provider.AddCommentAsync(itemId, "AI Factory started investigating this work item.", cancellationToken);
@@ -87,14 +101,36 @@ internal static class InvestigateCommand
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
                 "read -r auth; git -c http.extraheader=\"AUTHORIZATION: basic $auth\" clone --branch \"$1\" -- \"$2\" /tmp/aifactory-repo", "sh", branch, repoUrl], auth + "\n", cancellationToken, displayOutput: false);
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, cancellationToken, displayOutput: false);
-            using var toolStream = typeof(InvestigateCommand).Assembly.GetManifestResourceStream("CLI.ado_handoff.py")
-                ?? throw new InvalidOperationException("The Azure DevOps handoff tool is missing.");
-            using var toolReader = new StreamReader(toolStream);
-            await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-ado-handoff.py"], await toolReader.ReadToEndAsync(cancellationToken), cancellationToken, displayOutput: false);
+            if (!string.IsNullOrEmpty(typeof(InvestigateCommand).Assembly.Location) || Environment.ProcessPath is not { } executablePath)
+            {
+                throw new InvalidOperationException("Investigations require the self-contained single-file CLI produced by Scripts/Publish-Build.ps1.");
+            }
+            await using (var executable = File.OpenRead(executablePath))
+            {
+                await RunProcessAsync("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
+                    "umask 077; cat > /tmp/aifactory-handoff; chmod 700 /tmp/aifactory-handoff"],
+                    null, null, Console.Error, cancellationToken, executable);
+            }
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-ado-pat"], pat, cancellationToken, displayOutput: false);
-            var result = await AgentOrchestrator.RunAsync(agents, startAgent, item,
-                (agent, prompt, token) => RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, Console.Error, token),
-                (target, token) => provider.HasAgentTagAsync(itemId, target, token), cancellationToken);
+            baselineVisited = handoff?.Visited ?? [startAgent];
+            var result = await AgentOrchestrator.RunAsync(agents, startAgent, item, handoff,
+                async (agent, context, prompt, token) =>
+                {
+                    await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-handoff-context.json"],
+                        JsonSerializer.Serialize(context), token, displayOutput: false);
+                    sessionStarted = true;
+                    return await RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, Console.Error, token);
+                },
+                (target, token) => IsHandoffCommittedAsync(provider, itemId, baselineVisited, target, token), cancellationToken);
+            if (result.Status != "handoff" && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
+            {
+                throw new InvalidOperationException("The agent committed a handoff but did not return a handoff response.");
+            }
+            if (result.Status == "handoff")
+            {
+                Console.WriteLine($"Handoff to {result.Target} recorded; a separate pipeline will start the receiving agent.");
+                return 0;
+            }
             await provider.AddCommentAsync(itemId, $"AI Factory investigation {result.Status}:\n\n{result.Message}", cancellationToken);
             if (result.Status == "blocked")
             {
@@ -108,6 +144,24 @@ internal static class InvestigateCommand
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException or System.Text.Json.JsonException)
         {
             Console.Error.WriteLine($"Investigation failed: {ex.Message}");
+
+            if (sessionStarted && baselineVisited is not null)
+            {
+                try
+                {
+                    using var checkTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                    if (await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, checkTimeout.Token))
+                    {
+                        Console.Error.WriteLine("The handoff was already committed; leaving the receiving pipeline's status unchanged.");
+                        return 1;
+                    }
+                }
+                catch (Exception checkError) when (checkError is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException or JsonException)
+                {
+                    Console.Error.WriteLine($"Could not determine whether a handoff was committed; leaving the work item status unchanged: {checkError.Message}");
+                    return 1;
+                }
+            }
 
             try
             {
@@ -141,6 +195,19 @@ internal static class InvestigateCommand
         }
     }
 
+    internal static async Task<bool> IsHandoffCommittedAsync(IWorkItemProvider provider, int itemId, string[] baselineVisited, string? target, CancellationToken cancellationToken)
+    {
+        var saved = await provider.GetHandoffAsync(itemId, cancellationToken);
+        if (saved?.Visited is null || saved.Visited.Length <= baselineVisited.Length ||
+            !saved.Visited.Take(baselineVisited.Length).SequenceEqual(baselineVisited, StringComparer.Ordinal) ||
+            (target is not null && saved.Visited[baselineVisited.Length] != target) ||
+            saved.Visited[^1] != saved.Target || string.IsNullOrWhiteSpace(saved.Instructions) || string.IsNullOrWhiteSpace(saved.OutOfScope))
+        {
+            return false;
+        }
+        return await provider.HasAgentTagAsync(itemId, saved.Target, cancellationToken);
+    }
+
     internal static string[] CodexExecArguments(string sandbox, AgentDefinition agent, string organization, string project, int itemId)
     {
         List<string> arguments =
@@ -152,8 +219,8 @@ internal static class InvestigateCommand
         if (agent.AllowedHandoffTargets.Length > 0)
         {
             arguments.AddRange([
-                "-c", "mcp_servers.ado_handoff.command=\"python3\"",
-                "-c", "mcp_servers.ado_handoff.args=" + JsonSerializer.Serialize(new[] { "/tmp/aifactory-ado-handoff.py", organization, project, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonSerializer.Serialize(agent.AllowedHandoffTargets) })
+                "-c", "mcp_servers.ado_handoff.command=\"/tmp/aifactory-handoff\"",
+                "-c", "mcp_servers.ado_handoff.args=" + JsonSerializer.Serialize(new[] { "ado-handoff-mcp", organization, project, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonSerializer.Serialize(agent.AllowedHandoffTargets), "/tmp/aifactory-handoff-context.json" })
             ]);
         }
 
@@ -167,7 +234,7 @@ internal static class InvestigateCommand
     private static Task<string> RunProcessAsync(string[] arguments, string? input, CancellationToken cancellationToken, bool displayOutput = true) =>
         RunProcessAsync("sbx", arguments, input, displayOutput ? Console.Out : null, displayOutput ? Console.Error : null, cancellationToken);
 
-    internal static async Task<string> RunProcessAsync(string executable, string[] arguments, string? input, TextWriter? outputWriter, TextWriter? errorWriter, CancellationToken cancellationToken)
+    internal static async Task<string> RunProcessAsync(string executable, string[] arguments, string? input, TextWriter? outputWriter, TextWriter? errorWriter, CancellationToken cancellationToken, Stream? inputStream = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -191,7 +258,11 @@ internal static class InvestigateCommand
             IOException? inputError = null;
             try
             {
-                if (input is not null)
+                if (inputStream is not null)
+                {
+                    await inputStream.CopyToAsync(process.StandardInput.BaseStream, cancellationToken);
+                }
+                else if (input is not null)
                 {
                     await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken);
                 }
