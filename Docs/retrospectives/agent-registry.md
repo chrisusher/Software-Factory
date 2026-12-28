@@ -38,3 +38,34 @@ below are proposed improvements unless marked as completed.
    full schemas for many unrelated tools and was truncated. Filter by the
    required operation and print names first, then inspect the selected
    schemas. This preserves context for the issue and verification results.
+
+## Follow-up review
+
+After the first retrospective, the user identified conventions missed in the
+PR. Each correction required a separate change and verification run. The
+following candidates address those recurring review findings.
+
+1. **Check interface and enum placement.** The registry introduced an enum
+   inside `AgentRegistry.cs` and an interface inside the EF repository file.
+   The user directed that both belong in `Shared`. Add a Roslyn diagnostic
+   that checks declarations against the Shared project and reports new
+   violations. Existing interfaces in Services need an explicit baseline or
+   a separate migration so adoption does not require unrelated changes.
+2. **Check test names.** The user requested
+   `METHODNAME_INPUTDESCRIPTION_EXPECTEDOUTPUT` names for the new and
+   modified tests. Add a diagnostic for NUnit test methods that checks three
+   nonempty underscore-separated components, including parameterized tests.
+   Existing test names do not consistently follow this format, so baseline
+   them or scope the initial check to changed tests. A reviewer still needs to
+   judge whether the components describe the method, input, and result.
+3. **Check ordering of new registry entries.** The user separately corrected
+   the Aspire container declaration, the Bicep container entry, and the EF
+   set and model configuration. Add focused checks for the ordering of these
+   lists and configuration blocks, with a baseline for pre-existing
+   out-of-order entries. Define the sort key for each location first, since
+   current work-item entries are themselves out of order.
+4. **Keep the checks in the normal verification path.** The repository already
+   loads its custom Roslyn analyzers through `Directory.Build.targets`, and CI
+   runs the build and formatting verification. Integrate C# diagnostics there
+   and run the Bicep ordering check in CI. Verify that each check fails on its
+   corresponding original mistake and passes on this PR's corrections.
