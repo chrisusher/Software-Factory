@@ -49,6 +49,7 @@ public class AgentsCommandTests
     public async Task CreateSendsInstructionsAndRepeatedTargetsWithCreateKey()
     {
         var file = Path.GetTempFileName();
+
         try
         {
             await File.WriteAllTextAsync(file, "Review the changes.\n");
@@ -92,6 +93,7 @@ public class AgentsCommandTests
     public async Task RegistryValidationErrorsAreShown(HttpStatusCode status, string message)
     {
         var file = Path.GetTempFileName();
+
         try
         {
             var handler = new RegistryHandler(status, JsonSerializer.Serialize(new

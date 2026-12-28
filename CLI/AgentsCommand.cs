@@ -33,6 +33,7 @@ internal static class AgentsCommand
     private static async Task<int> CreateAsync(string id, string description, string path, string access, string[] handoff, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
         string instructions;
+
         try
         {
             instructions = await File.ReadAllTextAsync(path, cancellationToken);
@@ -61,6 +62,7 @@ internal static class AgentsCommand
         var keyName = definition is null ? ListKey : CreateKey;
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
+
         if (!Uri.TryCreate(apiUrl, UriKind.Absolute, out var api) ||
             !(api.Scheme == Uri.UriSchemeHttps || (api.Scheme == Uri.UriSchemeHttp && api.IsLoopback)) ||
             !string.IsNullOrEmpty(api.UserInfo) || !string.IsNullOrEmpty(api.Query) || !string.IsNullOrEmpty(api.Fragment))
@@ -84,12 +86,14 @@ internal static class AgentsCommand
             client.Timeout = TimeSpan.FromSeconds(30);
             using var request = new HttpRequestMessage(definition is null ? HttpMethod.Get : HttpMethod.Post, "api/agents");
             request.Headers.Add("x-functions-key", key);
+
             if (definition is not null)
             {
                 request.Content = JsonContent.Create(definition);
             }
 
             using var response = await client.SendAsync(request, cancellationToken);
+
             if (!response.IsSuccessStatusCode)
             {
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -113,6 +117,7 @@ internal static class AgentsCommand
             {
                 var agents = await response.Content.ReadFromJsonAsync<AgentDefinition[]>(cancellationToken: cancellationToken)
                     ?? throw new JsonException("The registry returned an empty response.");
+
                 foreach (var agent in agents)
                 {
                     Console.WriteLine($"{agent.Id}\t{agent.WorkspaceAccessMode}\t{agent.Description}");
