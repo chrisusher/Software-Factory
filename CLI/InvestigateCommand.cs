@@ -93,7 +93,7 @@ internal static class InvestigateCommand
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-ado-handoff.py"], await toolReader.ReadToEndAsync(cancellationToken), cancellationToken, displayOutput: false);
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-ado-pat"], pat, cancellationToken, displayOutput: false);
             var result = await AgentOrchestrator.RunAsync(agents, startAgent, item,
-                (agent, prompt, token) => RunProcessAsync(CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, token, displayOutput: false),
+                (agent, prompt, token) => RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, Console.Error, token),
                 (target, token) => provider.HasAgentTagAsync(itemId, target, token), cancellationToken);
             await provider.AddCommentAsync(itemId, $"AI Factory investigation {result.Status}:\n\n{result.Message}", cancellationToken);
             if (result.Status == "blocked")
@@ -161,6 +161,9 @@ internal static class InvestigateCommand
         return arguments.ToArray();
     }
 
+    internal static Task<string> RunAgentProcessAsync(string executable, string[] arguments, string prompt, TextWriter errorWriter, CancellationToken cancellationToken) =>
+        RunProcessAsync(executable, arguments, prompt, null, errorWriter, cancellationToken);
+
     private static Task<string> RunProcessAsync(string[] arguments, string? input, CancellationToken cancellationToken, bool displayOutput = true) =>
         RunProcessAsync("sbx", arguments, input, displayOutput ? Console.Out : null, displayOutput ? Console.Error : null, cancellationToken);
 
@@ -185,12 +188,22 @@ internal static class InvestigateCommand
 
         try
         {
-            if (input is not null)
+            IOException? inputError = null;
+            try
             {
-                await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken);
+                if (input is not null)
+                {
+                    await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken);
+                }
+
+                process.StandardInput.Close();
+            }
+            catch (IOException ex)
+            {
+                // A process can exit before reading its input; still drain its diagnostics and exit code.
+                inputError = ex;
             }
 
-            process.StandardInput.Close();
             await process.WaitForExitAsync(cancellationToken);
             var stdout = await output;
             await error;
@@ -198,6 +211,11 @@ internal static class InvestigateCommand
             if (process.ExitCode != 0)
             {
                 throw new InvalidOperationException($"{executable} command failed with exit code {process.ExitCode}.");
+            }
+
+            if (inputError is not null)
+            {
+                throw new IOException($"Could not write input to {executable}.", inputError);
             }
 
             return stdout;
