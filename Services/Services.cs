@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Azure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Services.Agents;
 using Services.Authentication;
 using Services.Database;
 using Services.WorkItems;
@@ -112,6 +113,8 @@ public static class Services
         services.AddScoped<IWorkItemClaimRepository, EfWorkItemClaimRepository>();
         services.AddScoped<WorkItemTriggerService>();
         services.AddScoped<AzureDevOpsWorkItemProvider>();
+        services.AddScoped<IAgentDefinitionRepository, EfAgentDefinitionRepository>();
+        services.AddScoped<AgentRegistry>();
         services.AddSingleton(functionsConfig);
         services.AddSingleton(globalConfig);
         #endregion

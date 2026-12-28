@@ -15,6 +15,7 @@ public static class DeviceLoginResources
         database.AddContainer("users", "/id", "Users");
         database.AddContainer("work-item-providers", "/id", "WorkItemProviders");
         database.AddContainer("work-item-claims", "/providerId", "WorkItemClaims");
+        database.AddContainer("agent-definitions", "/id", "AgentDefinitions");
 
         cosmosDb.ConfigureInfrastructure(infrastructure =>
         {

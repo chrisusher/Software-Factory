@@ -1,0 +1,41 @@
+# Agent registry API
+
+The registry shares reusable agent definitions across repositories. Aspire and
+the development Bicep template provision the `AgentDefinitions` Cosmos DB
+container with partition key `/id`.
+
+| Request | Azure Function | Success |
+| --- | --- | --- |
+| `GET /api/agents` | `ListAgents` | `200 OK` with an array of definitions sorted by ID |
+| `POST /api/agents` | `CreateAgent` | `201 Created` with the stored definition |
+
+Send the key for the named function in the `x-functions-key` header. In
+Azure, use each function's own key from its **Function keys** page. Give
+registry consumers the `ListAgents` key and give agent authors the
+`CreateAgent` key. Host-level keys grant access to both operations. For local
+authorization checks, start Azure Functions Core Tools with `--enableAuth`.
+
+The read-only `planner` and workspace-write `implementer` are built into
+every registry response. The planner can hand off to the implementer. Their
+IDs are reserved.
+
+Send a JSON object to create a definition.
+
+```json
+{
+  "id": "reviewer",
+  "description": "Review changes against the work item.",
+  "instructions": "Inspect the diff and flag gaps in behavior or coverage.",
+  "workspaceAccessMode": "read-only",
+  "allowedHandoffTargets": ["implementer"]
+}
+```
+
+IDs are 1 to 64 characters. They start with a lowercase ASCII letter or digit
+and can also contain hyphens. Description and instructions must contain text.
+Workspace access must be `read-only` or `workspace-write`. Handoff targets
+default to an empty array. Each target must be a distinct existing agent ID,
+and an agent cannot target itself.
+
+Invalid requests, including unknown handoff targets, return `400 Bad Request`.
+Duplicate IDs return `409 Conflict`. Both responses include an `error` string.

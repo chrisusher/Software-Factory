@@ -1,0 +1,40 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Azure.Functions.Worker;
+using Microsoft.Azure.Functions.Worker.Http;
+using Services.Agents;
+using Shared.Agents;
+
+namespace API.Functions.Agents;
+
+public sealed partial class AgentRegistryFunctions
+{
+    [Function("CreateAgent")]
+    public async Task<HttpResponseData> Create(
+        [HttpTrigger(AuthorizationLevel.Function, "post", Route = "agents")] HttpRequestData request,
+        CancellationToken cancellationToken)
+    {
+        AgentDefinition? definition;
+        try
+        {
+            definition = await JsonSerializer.DeserializeAsync<AgentDefinition>(request.Body, JsonOptions, cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            {
+                error = "Invalid agent definition JSON."
+            }, cancellationToken);
+        }
+
+        var result = await registry.CreateAsync(definition, cancellationToken);
+
+        return result.Status switch
+        {
+            AgentCreationStatus.Created => await RespondAsync(request, HttpStatusCode.Created, definition, cancellationToken),
+            AgentCreationStatus.Invalid => await RespondAsync(request, HttpStatusCode.BadRequest, new { error = result.Error }, cancellationToken),
+            AgentCreationStatus.Duplicate => await RespondAsync(request, HttpStatusCode.Conflict, new { error = result.Error }, cancellationToken),
+            _ => throw new InvalidOperationException($"Unexpected agent creation status '{result.Status}'.")
+        };
+    }
+}
