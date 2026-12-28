@@ -4,6 +4,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Services.Agents;
 using Shared.Agents;
+using Shared.Enums;
 
 namespace API.Functions.Agents;
 

@@ -1,14 +1,8 @@
 using System.Text.RegularExpressions;
 using Shared.Agents;
+using Shared.Enums;
 
 namespace Services.Agents;
-
-public enum AgentCreationStatus
-{
-    Created,
-    Invalid,
-    Duplicate
-}
 
 public sealed record AgentCreationResult(AgentCreationStatus Status, string? Error = null);
 
