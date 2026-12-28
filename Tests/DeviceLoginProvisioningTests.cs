@@ -9,7 +9,7 @@ namespace Tests;
 public sealed class DeviceLoginProvisioningTests
 {
     [Test]
-    public void CosmosProvisioningCreatesPartitionedContainersAndConfiguresExpiry()
+    public void AddContainers_CosmosDatabase_CreatesPartitionedContainersAndConfiguresExpiry()
     {
         var builder = DistributedApplication.CreateBuilder([]);
         var cosmos = builder.AddAzureCosmosDB("cosmos");

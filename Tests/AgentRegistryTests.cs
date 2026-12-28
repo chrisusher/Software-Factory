@@ -33,7 +33,7 @@ public sealed class AgentRegistryTests
         """;
 
     [Test]
-    public async Task ListReturnsBuiltInsAndStoredDefinitions()
+    public async Task List_StoredDefinitions_ReturnsBuiltInsAndStoredDefinitions()
     {
         var options = CreateDatabaseOptions();
         await using (var context = new DatabaseContext(options))
@@ -82,7 +82,7 @@ public sealed class AgentRegistryTests
     [TestCase("allowedHandoffTargets", "[\"reviewer\"]", "cannot hand off to itself")]
     [TestCase("allowedHandoffTargets", "[\"implementer\", \"implementer\"]", "must be unique")]
     [TestCase("allowedHandoffTargets", "[\"missing\"]", "Unknown handoff target 'missing'")]
-    public async Task CreateRejectsInvalidDefinitions(string property, string value, string error)
+    public async Task Create_InvalidDefinitions_ReturnsBadRequest(string property, string value, string error)
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions());
         var payload = JsonNode.Parse(Definition)!.AsObject();
@@ -101,7 +101,7 @@ public sealed class AgentRegistryTests
     [TestCase("{")]
     [TestCase("null")]
     [TestCase("{}")]
-    public async Task CreateRejectsInvalidBodies(string body)
+    public async Task Create_InvalidBodies_ReturnsBadRequest(string body)
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions());
         var response = await CreateFunctions(context).Create(CreateRequest(body), default);
@@ -113,7 +113,7 @@ public sealed class AgentRegistryTests
     [TestCase("planner")]
     [TestCase("implementer")]
     [TestCase("reviewer")]
-    public async Task CreateRejectsDuplicateIds(string id)
+    public async Task Create_DuplicateIds_ReturnsConflict(string id)
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions());
         var functions = CreateFunctions(context);
@@ -131,7 +131,7 @@ public sealed class AgentRegistryTests
     }
 
     [Test]
-    public async Task CreateMapsConcurrentCosmosInsertConflictToHttpConflict()
+    public async Task Create_ConcurrentCosmosInsertConflict_ReturnsConflict()
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions(new ConflictingInsert()));
         var response = await CreateFunctions(context).Create(CreateRequest(Definition), default);
@@ -142,7 +142,7 @@ public sealed class AgentRegistryTests
 
     [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get")]
     [TestCase(nameof(AgentRegistryFunctions.Create), "CreateAgent", "post")]
-    public void RegistryRouteUsesItsOwnFunctionKeyScope(string methodName, string functionName, string httpMethod)
+    public void ListAndCreate_FunctionTriggers_RequireFunctionAuthorization(string methodName, string functionName, string httpMethod)
     {
         var method = typeof(AgentRegistryFunctions).GetMethod(methodName)!;
         var function = method.GetCustomAttribute<FunctionAttribute>()!;
@@ -157,7 +157,7 @@ public sealed class AgentRegistryTests
     }
 
     [Test]
-    public void CosmosModelUsesIdAsDocumentAndPartitionKey()
+    public void OnModelCreating_AgentDefinition_UsesIdAsDocumentAndPartitionKey()
     {
         var options = new DbContextOptionsBuilder<DatabaseContext>()
             .UseCosmos("https://localhost:8081", Convert.ToBase64String(new byte[64]), "test")
