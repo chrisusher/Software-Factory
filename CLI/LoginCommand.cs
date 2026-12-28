@@ -30,6 +30,7 @@ internal static class LoginCommand
         return new RootCommand("AI Factory")
         {
             login,
+            AgentsCommand.Create(handler),
             SetupCommand.CreateCommand(),
             InvestigateCommand.Create()
         };

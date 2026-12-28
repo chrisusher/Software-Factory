@@ -39,3 +39,19 @@ and an agent cannot target itself.
 
 Invalid requests, including unknown handoff targets, return `400 Bad Request`.
 Duplicate IDs return `409 Conflict`. Both responses include an `error` string.
+
+## CLI
+
+Set `AIFACTORY_API_URL` to the API base URL (defaults to
+`http://localhost:7071/`). Set `AIFACTORY_LIST_AGENTS_KEY` to the
+`ListAgents` function key and `AIFACTORY_CREATE_AGENT_KEY` to the
+`CreateAgent` function key for the operations you need. Keep these keys secret.
+
+```sh
+aifactory agents list
+aifactory agents create reviewer --description "Review changes" \
+  --instructions-file ./reviewer.md --access read-only --handoff-to implementer
+```
+
+Repeat `--handoff-to` for multiple targets. The list shows each ID, access
+mode, and description. The registry validates IDs and handoff targets.
