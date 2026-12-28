@@ -4,7 +4,7 @@ The registry shares reusable agent definitions across repositories. Aspire and
 the development Bicep template provision the `AgentDefinitions` Cosmos DB
 container with partition key `/id` and the private `agent-instructions` blob
 container. The API stores each new agent's instruction contents in a blob and
-stores the blob path in its Cosmos document as `instructionsBlobPath`. Stored
+stores the blob path in its Cosmos document as `InstructionsBlobPath`. Stored
 agent definitions must have a blob path. The API requires
 `ConnectionStrings:Storage` or `AzureWebJobsStorage` to access the container.
 

@@ -208,7 +208,7 @@ public sealed class AgentRegistryTests
             Assert.That(agent.GetContainer(), Is.EqualTo("AgentDefinitions"));
             Assert.That(agent.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(AgentDefinition.Id) }));
             Assert.That(agent.FindProperty(nameof(AgentDefinition.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(agent.FindProperty(nameof(AgentDefinition.InstructionsBlobPath))!.GetJsonPropertyName(), Is.EqualTo("instructionsBlobPath"));
+            Assert.That(agent.FindProperty(nameof(AgentDefinition.InstructionsBlobPath))!.GetJsonPropertyName(), Is.EqualTo("InstructionsBlobPath"));
             Assert.That(agent.FindProperty(nameof(AgentDefinition.Instructions)), Is.Null);
             Assert.That(agent.FindProperty(nameof(AgentDefinition.AllowedHandoffTargets))!.GetElementType()!.ClrType, Is.EqualTo(typeof(string)));
         });
