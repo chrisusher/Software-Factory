@@ -1,0 +1,117 @@
+using CLI;
+using Shared.WorkItems;
+using NUnit.Framework;
+using Shared.Agents;
+
+namespace Tests;
+
+public class AgentOrchestratorTests
+{
+    private static AgentDefinition Agent(string id, params string[] targets) => new()
+    {
+        Id = id,
+        Instructions = "Do the work",
+        WorkspaceAccessMode = AgentDefinition.ReadOnly,
+        AllowedHandoffTargets = targets
+    };
+    private static readonly InvestigationWorkItem Item = new("Original title", "Original requirement");
+
+    [TestCase("completed")]
+    [TestCase("blocked")]
+    public async Task DirectCompletionAndBlockerReturnTheirMessages(string status)
+    {
+        var result = await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
+            (_, _, _, _) => Task.FromResult($"{{\"status\":\"{status}\",\"message\":\"details\",\"target\":null}}"),
+            (_, _) => Task.FromResult(true), default);
+        Assert.That(result, Is.EqualTo(new AgentResult(status, "details", null)));
+    }
+
+    [Test]
+    public async Task HandoffEndsCurrentRunAndRecipientGetsSavedContextInSeparateRun()
+    {
+        var agents = new[] { Agent("planner", "reviewer"), Agent("reviewer", "implementer"), Agent("implementer") };
+        var calls = new List<string>();
+        var first = await AgentOrchestrator.RunAsync(agents, "planner", Item, null, (agent, context, _, _) =>
+        {
+            calls.Add(agent.Id);
+            Assert.That(context.Visited, Is.EqualTo(new[] { "planner" }));
+
+            return Task.FromResult("{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"reviewer\"}");
+        }, (_, _) => Task.FromResult(true), default);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Status, Is.EqualTo("handoff"));
+            Assert.That(calls, Is.EqualTo(new[] { "planner" }));
+        });
+
+        var saved = new AgentHandoff("reviewer", "Review acceptance criteria", "Do not implement", Item, ["planner", "reviewer"]);
+        var second = await AgentOrchestrator.RunAsync(agents, "reviewer", new InvestigationWorkItem("changed", "changed"), saved,
+            (agent, context, prompt, _) =>
+            {
+                calls.Add(agent.Id);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(context.Visited, Is.EqualTo(new[] { "planner", "reviewer" }));
+                    Assert.That(prompt, Does.Contain("Original requirement").And.Contain("Review acceptance criteria").And.Contain("Do not implement"));
+                    Assert.That(agent.AllowedHandoffTargets, Is.EqualTo(new[] { "implementer" }));
+                });
+
+                return Task.FromResult("{\"status\":\"handoff\",\"message\":\"next\",\"target\":\"implementer\"}");
+            }, (_, _) => Task.FromResult(true), default);
+        Assert.That(second.Status, Is.EqualTo("handoff"));
+        Assert.That(calls, Is.EqualTo(new[] { "planner", "reviewer" }));
+    }
+
+    [TestCase("not json")]
+    [TestCase("{\"status\":\"completed\",\"message\":\"done\",\"target\":\"other\"}")]
+    [TestCase("{\"status\":\"handoff\",\"message\":\"\",\"target\":\"other\"}")]
+    public void MalformedResponsesAreRejected(string response)
+    {
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
+            (_, _, _, _) => Task.FromResult(response), (_, _) => Task.FromResult(true), default));
+    }
+
+    [TestCase("missing", "Unknown agent")]
+    [TestCase("other", "cannot hand off")]
+    [TestCase("planner", "already visited")]
+    public void InvalidTargetsAndLoopsAreRejected(string target, string error)
+    {
+        var agents = new[] { Agent("planner", "planner"), Agent("other") };
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(agents, "planner", Item, null,
+            (_, _, _, _) => Task.FromResult($"{{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"{target}\"}}"), (_, _) => Task.FromResult(true), default));
+        Assert.That(exception!.Message, Does.Contain(error));
+    }
+
+    [Test]
+    public void HandoffRequiresSavedStateAndTag()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(
+            [Agent("planner", "implementer"), Agent("implementer")], "planner", Item, null,
+            (_, _, _, _) => Task.FromResult("{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"implementer\"}"),
+            (_, _) => Task.FromResult(false), default));
+        Assert.That(exception!.Message, Does.Contain("did not write the handoff"));
+    }
+
+    [Test]
+    public void FifthHandoffIsRejectedAndToolHasNoTargets()
+    {
+        var agents = Enumerable.Range(0, 6).Select(i => Agent($"a{i}", $"a{i + 1}")).ToArray();
+        var saved = new AgentHandoff("a4", "brief", "none", Item, ["a0", "a1", "a2", "a3", "a4"]);
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(agents, "a4", Item, saved,
+            (agent, _, _, _) =>
+            {
+                Assert.That(agent.AllowedHandoffTargets, Is.Empty);
+
+                return Task.FromResult("{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"a5\"}");
+            }, (_, _) => Task.FromResult(true), default));
+        Assert.That(exception!.Message, Does.Contain("four-handoff"));
+    }
+
+    [Test]
+    public void RepeatedAgentInSavedStateIsRejected()
+    {
+        var saved = new AgentHandoff("planner", "brief", "none", Item, ["planner", "reviewer", "planner"]);
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, saved,
+            (_, _, _, _) => throw new AssertionException("Must not start a session"), (_, _) => Task.FromResult(true), default));
+    }
+}

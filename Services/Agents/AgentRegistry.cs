@@ -34,7 +34,7 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
             {
                 Id = PlannerId,
                 Description = "Inspect the repository and prepare an implementation brief.",
-                Instructions = "Inspect the repository and original work item. Identify the affected code and relevant conventions, clarify the expected behavior and acceptance criteria, and hand off the implementation brief to implementer.",
+                Instructions = "Inspect the repository and original work item. Identify the affected code and relevant conventions, clarify the expected behavior and acceptance criteria, and decide whether to complete, report a blocker, or hand an implementation brief to implementer.",
                 WorkspaceAccessMode = AgentDefinition.ReadOnly,
                 AllowedHandoffTargets = [ImplementerId]
             },
