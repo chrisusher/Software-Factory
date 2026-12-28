@@ -10,6 +10,7 @@ using Services.Authentication;
 using Services.Database;
 using Services.WorkItems;
 using Shared.Config;
+using Shared.Interfaces;
 
 namespace Services;
 

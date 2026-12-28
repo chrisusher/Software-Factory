@@ -3,15 +3,9 @@ using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
 using Services.Database;
 using Shared.Agents;
+using Shared.Interfaces;
 
 namespace Services.Agents;
-
-public interface IAgentDefinitionRepository
-{
-    Task<List<AgentDefinition>> ListAsync(CancellationToken cancellationToken);
-    Task<bool> ExistsAsync(string id, CancellationToken cancellationToken);
-    Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken);
-}
 
 public sealed class EfAgentDefinitionRepository(DatabaseContext context) : IAgentDefinitionRepository
 {

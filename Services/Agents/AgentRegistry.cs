@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Shared.Agents;
 using Shared.Enums;
+using Shared.Interfaces;
 
 namespace Services.Agents;
 
