@@ -90,6 +90,45 @@ public class AzureDevOpsWorkItemProviderTests
         });
     }
 
+    [Test]
+    public async Task ReadsCommittedHandoffWhenNewerCommentIsPendingForAnotherAgent()
+    {
+        var committed = new AgentHandoff("implementer", "Implement", "No deployment", new InvestigationWorkItem("title", "description"), ["planner", "implementer"]);
+        var pending = new AgentHandoff("reviewer", "Review", "No code changes", committed.Original, ["planner", "implementer", "reviewer"]);
+        var handler = new PendingHandoffHandler(AgentHandoffTicket.Format(pending), AgentHandoffTicket.Format(committed));
+        using var provider = new AzureDevOpsWorkItemProvider("org", "project", "pat", handler);
+
+        var restored = await provider.GetHandoffAsync(42, default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored!.Target, Is.EqualTo(committed.Target));
+            Assert.That(restored.Instructions, Is.EqualTo(committed.Instructions));
+            Assert.That(restored.OutOfScope, Is.EqualTo(committed.OutOfScope));
+            Assert.That(restored.Visited, Is.EqualTo(committed.Visited));
+        });
+    }
+
+    private sealed class PendingHandoffHandler(string pending, string committed) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.RequestUri!.AbsolutePath.EndsWith("/comments", StringComparison.Ordinal)
+                ? JsonContent.Create(new
+                {
+                    comments = new[] { new { text = pending }, new { text = committed } },
+                    continuationToken = (string?)null
+                })
+                : JsonContent.Create(new
+                {
+                    rev = 5,
+                    fields = new Dictionary<string, object> { ["System.Tags"] = "triage; ai-factory:implementer" }
+                });
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
+        }
+    }
+
     private sealed class CommentPagesHandler(string saved) : HttpMessageHandler
     {
         public int Requests
@@ -98,6 +137,14 @@ public class AzureDevOpsWorkItemProviderTests
         }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (!request.RequestUri!.AbsolutePath.EndsWith("/comments", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { rev = 5, fields = new Dictionary<string, object> { ["System.Tags"] = "ai-factory:implementer" } })
+                });
+            }
+
             Requests++;
             var body = Requests == 1
                 ? JsonContent.Create(new

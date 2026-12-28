@@ -35,16 +35,32 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
 
     public async Task<bool> HasAgentTagAsync(int id, string agent, CancellationToken cancellationToken)
     {
+        var currentAgent = await GetCurrentAgentTagAsync(id, cancellationToken);
+
+        return currentAgent is not null && currentAgent.Equals(agent, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<string?> GetCurrentAgentTagAsync(int id, CancellationToken cancellationToken)
+    {
         var item = await GetItemAsync(id, cancellationToken);
         var tags = item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty;
         var agentTags = tags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(tag => tag.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase)).ToArray();
 
-        return agentTags.Length == 1 && agentTags[0].Equals("ai-factory:" + agent, StringComparison.OrdinalIgnoreCase);
+        return agentTags.Length == 1 ? agentTags[0]["ai-factory:".Length..] : null;
     }
 
     public async Task<AgentHandoff?> GetHandoffAsync(int id, CancellationToken cancellationToken)
     {
+        // A newer comment can be a pending transfer. The current tag identifies
+        // which saved state has actually been committed to start a pipeline.
+        var currentAgent = await GetCurrentAgentTagAsync(id, cancellationToken);
+
+        if (currentAgent is null)
+        {
+            return null;
+        }
+
         string? continuation = null;
         do
         {
@@ -63,7 +79,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             {
                 var state = AgentHandoffTicket.Parse(comment?["text"]?.GetValue<string>());
 
-                if (state is not null)
+                if (state is not null && state.Target.Equals(currentAgent, StringComparison.OrdinalIgnoreCase))
                 {
                     return state;
                 }
