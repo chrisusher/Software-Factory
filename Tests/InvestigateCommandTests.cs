@@ -17,6 +17,14 @@ public class InvestigateCommandTests
     }
 
     [Test]
+    public void CodexExecOmitsHandoffToolWhenNoTargetsRemain()
+    {
+        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition { WorkspaceAccessMode = "workspace-write" }, "org", "project", 42);
+        Assert.That(args, Does.Contain("workspace-write"));
+        Assert.That(args, Has.None.Contains("mcp_servers.ado_handoff"));
+    }
+
+    [Test]
     public async Task StreamsOutputBeforeProcessExitsAndCapturesResult()
     {
         if (OperatingSystem.IsWindows())

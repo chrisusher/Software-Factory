@@ -82,13 +82,35 @@ public class AgentOrchestratorTests
     }
 
     [Test]
+    public async Task ToolTargetsExcludeVisitedAndUnknownAgents()
+    {
+        var snapshots = new List<string[]>();
+        var agents = new[] { Agent("planner", "reviewer", "missing"), Agent("reviewer", "planner", "implementer"), Agent("implementer") };
+        var replies = new Queue<string>(["{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"reviewer\"}",
+            "{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"implementer\"}",
+            "{\"status\":\"completed\",\"message\":\"done\",\"target\":null}"]);
+        await AgentOrchestrator.RunAsync(agents, "planner", Item, (agent, _, _) =>
+        {
+            snapshots.Add(agent.AllowedHandoffTargets);
+            return Task.FromResult(replies.Dequeue());
+        }, (_, _) => Task.FromResult(true), default);
+        Assert.That(snapshots, Is.EqualTo(new[] { new[] { "reviewer" }, new[] { "implementer" }, Array.Empty<string>() }));
+    }
+
+    [Test]
     public void FifthHandoffIsRejected()
     {
         var agents = Enumerable.Range(0, 6).Select(i => Agent($"a{i}", $"a{i + 1}")).ToArray();
         var calls = 0;
+        var exposedTargets = new List<string[]>();
         var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(agents, "a0", Item,
-            (_, _, _) => Task.FromResult($"{{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"a{++calls}\"}}"), (_, _) => Task.FromResult(true), default));
+            (agent, _, _) =>
+            {
+                exposedTargets.Add(agent.AllowedHandoffTargets);
+                return Task.FromResult($"{{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"a{++calls}\"}}");
+            }, (_, _) => Task.FromResult(true), default));
         Assert.That(exception!.Message, Does.Contain("four-handoff"));
         Assert.That(calls, Is.EqualTo(5));
+        Assert.That(exposedTargets[4], Is.Empty);
     }
 }

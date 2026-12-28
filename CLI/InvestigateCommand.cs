@@ -141,14 +141,25 @@ internal static class InvestigateCommand
         }
     }
 
-    internal static string[] CodexExecArguments(string sandbox, AgentDefinition agent, string organization, string project, int itemId) =>
-    [
-        "--cloud", "--no-input", "exec", "-i", sandbox, "codex", "exec",
-        "--model", DefaultModel, "--effort", DefaultReasoningEffort, "--sandbox", agent.WorkspaceAccessMode, "-c", "approval_policy=\"never\"",
-        "-c", "mcp_servers.ado_handoff.command=\"python3\"",
-        "-c", "mcp_servers.ado_handoff.args=" + JsonSerializer.Serialize(new[] { "/tmp/aifactory-ado-handoff.py", organization, project, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonSerializer.Serialize(agent.AllowedHandoffTargets) }),
-        "-C", "/tmp/aifactory-repo", "--output-schema", "/tmp/aifactory-response-schema.json", "-"
-    ];
+    internal static string[] CodexExecArguments(string sandbox, AgentDefinition agent, string organization, string project, int itemId)
+    {
+        List<string> arguments =
+        [
+            "--cloud", "--no-input", "exec", "-i", sandbox, "codex", "exec",
+            "--model", DefaultModel, "--effort", DefaultReasoningEffort, "--sandbox", agent.WorkspaceAccessMode, "-c", "approval_policy=\"never\""
+        ];
+
+        if (agent.AllowedHandoffTargets.Length > 0)
+        {
+            arguments.AddRange([
+                "-c", "mcp_servers.ado_handoff.command=\"python3\"",
+                "-c", "mcp_servers.ado_handoff.args=" + JsonSerializer.Serialize(new[] { "/tmp/aifactory-ado-handoff.py", organization, project, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonSerializer.Serialize(agent.AllowedHandoffTargets) })
+            ]);
+        }
+
+        arguments.AddRange(["-C", "/tmp/aifactory-repo", "--output-schema", "/tmp/aifactory-response-schema.json", "-"]);
+        return arguments.ToArray();
+    }
 
     private static Task<string> RunProcessAsync(string[] arguments, string? input, CancellationToken cancellationToken, bool displayOutput = true) =>
         RunProcessAsync("sbx", arguments, input, displayOutput ? Console.Out : null, displayOutput ? Console.Error : null, cancellationToken);
