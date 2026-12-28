@@ -76,13 +76,16 @@ internal static class InvestigateCommand
         {
             var item = await provider.GetAsync(itemId, cancellationToken);
             AgentHandoff? handoff = null;
+
             if (handoffRevision > 0)
             {
                 handoff = await provider.GetHandoffAsync(itemId, cancellationToken)
                     ?? throw new InvalidOperationException("The work item has no saved handoff state.");
+
                 if (handoff.Target != startAgent || !await provider.HasAgentTagAsync(itemId, startAgent, cancellationToken))
                 {
                     Console.WriteLine("This handoff event is stale; the work item has moved to another agent.");
+
                     return 0;
                 }
             }
@@ -101,10 +104,8 @@ internal static class InvestigateCommand
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
                 "read -r auth; git -c http.extraheader=\"AUTHORIZATION: basic $auth\" clone --branch \"$1\" -- \"$2\" /tmp/aifactory-repo", "sh", branch, repoUrl], auth + "\n", cancellationToken, displayOutput: false);
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, cancellationToken, displayOutput: false);
-            if (!string.IsNullOrEmpty(typeof(InvestigateCommand).Assembly.Location) || Environment.ProcessPath is not { } executablePath)
-            {
-                throw new InvalidOperationException("Investigations require the self-contained single-file CLI produced by Scripts/Publish-Build.ps1.");
-            }
+
+            var executablePath = GetSandboxExecutablePath();
             await using (var executable = File.OpenRead(executablePath))
             {
                 await RunProcessAsync("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
@@ -119,22 +120,28 @@ internal static class InvestigateCommand
                     await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-handoff-context.json"],
                         JsonSerializer.Serialize(context), token, displayOutput: false);
                     sessionStarted = true;
+
                     return await RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, Console.Error, token);
                 },
                 (target, token) => IsHandoffCommittedAsync(provider, itemId, baselineVisited, target, token), cancellationToken);
+
             if (result.Status != "handoff" && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
             {
                 throw new InvalidOperationException("The agent committed a handoff but did not return a handoff response.");
             }
+
             if (result.Status == "handoff")
             {
                 Console.WriteLine($"Handoff to {result.Target} recorded; a separate pipeline will start the receiving agent.");
+
                 return 0;
             }
             await provider.AddCommentAsync(itemId, $"AI Factory investigation {result.Status}:\n\n{result.Message}", cancellationToken);
+
             if (result.Status == "blocked")
             {
                 await provider.SetStatusAsync(itemId, InvestigationStatus.Failed, cancellationToken);
+
                 return 1;
             }
             await provider.SetStatusAsync(itemId, InvestigationStatus.Completed, cancellationToken);
@@ -150,15 +157,18 @@ internal static class InvestigateCommand
                 try
                 {
                     using var checkTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
                     if (await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, checkTimeout.Token))
                     {
                         Console.Error.WriteLine("The handoff was already committed; leaving the receiving pipeline's status unchanged.");
+
                         return 1;
                     }
                 }
                 catch (Exception checkError) when (checkError is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException or JsonException)
                 {
                     Console.Error.WriteLine($"Could not determine whether a handoff was committed; leaving the work item status unchanged: {checkError.Message}");
+
                     return 1;
                 }
             }
@@ -195,9 +205,19 @@ internal static class InvestigateCommand
         }
     }
 
+    internal static string GetSandboxExecutablePath()
+    {
+#if AIFACTORY_SINGLE_FILE
+        return Environment.ProcessPath ?? throw new InvalidOperationException("The CLI executable path is unavailable.");
+#else
+        throw new InvalidOperationException("Investigations require the self-contained single-file CLI produced by Scripts/Publish-Build.ps1.");
+#endif
+    }
+
     internal static async Task<bool> IsHandoffCommittedAsync(IWorkItemProvider provider, int itemId, string[] baselineVisited, string? target, CancellationToken cancellationToken)
     {
         var saved = await provider.GetHandoffAsync(itemId, cancellationToken);
+
         if (saved?.Visited is null || saved.Visited.Length <= baselineVisited.Length ||
             !saved.Visited.Take(baselineVisited.Length).SequenceEqual(baselineVisited, StringComparer.Ordinal) ||
             (target is not null && saved.Visited[baselineVisited.Length] != target) ||
@@ -205,6 +225,7 @@ internal static class InvestigateCommand
         {
             return false;
         }
+
         return await provider.HasAgentTagAsync(itemId, saved.Target, cancellationToken);
     }
 
@@ -225,6 +246,7 @@ internal static class InvestigateCommand
         }
 
         arguments.AddRange(["-C", "/tmp/aifactory-repo", "--output-schema", "/tmp/aifactory-response-schema.json", "-"]);
+
         return arguments.ToArray();
     }
 
@@ -256,6 +278,7 @@ internal static class InvestigateCommand
         try
         {
             IOException? inputError = null;
+
             try
             {
                 if (inputStream is not null)

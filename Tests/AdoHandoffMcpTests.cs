@@ -45,6 +45,7 @@ public class AdoHandoffMcpTests
         await AdoHandoffMcp.ServeAsync(42, ["implementer"], new AgentHandoffContext(new InvestigationWorkItem("title", "original"), ["planner"]), (id, agent, _) =>
         {
             updates.Add((id, agent));
+
             return Task.CompletedTask;
         }, input, output, default);
         using var response = JsonDocument.Parse(output.ToString());
@@ -52,6 +53,7 @@ public class AdoHandoffMcpTests
         Assert.Multiple(() =>
         {
             Assert.That(updates.Count, Is.EqualTo(allowed ? 1 : 0));
+
             if (allowed)
             {
                 Assert.That(updates[0].Item1, Is.EqualTo(42));

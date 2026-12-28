@@ -103,20 +103,25 @@ public class HandoffPipelineTests
                 Operations.Add("comment");
                 using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
                 _comment = document.RootElement.GetProperty("text").GetString();
+
                 return new HttpResponseMessage(HttpStatusCode.OK);
             }
+
             if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/comments", StringComparison.Ordinal))
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { comments = new[] { new { text = _comment } } }) };
             }
+
             if (request.Method == HttpMethod.Get)
             {
                 Operations.Add("read");
+
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { rev = 8, fields = new Dictionary<string, string> { ["System.Tags"] = Tags } }) };
             }
             Operations.Add("tag");
             using var patch = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             Tags = patch.RootElement[1].GetProperty("value").GetString()!;
+
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }
@@ -130,6 +135,7 @@ public class HandoffPipelineTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }

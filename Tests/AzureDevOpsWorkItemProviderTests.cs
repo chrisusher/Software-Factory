@@ -110,6 +110,7 @@ public class AzureDevOpsWorkItemProviderTests
                     comments = new[] { new { text = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(saved) } },
                     continuationToken = (string?)null
                 });
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
         }
     }
@@ -139,15 +140,19 @@ public class AzureDevOpsWorkItemProviderTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Methods.Add(request.Method);
+
             if (request.Method == HttpMethod.Post)
             {
                 Comment = await request.Content!.ReadAsStringAsync(cancellationToken);
+
                 return new HttpResponseMessage(FailComment ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK);
             }
+
             if (request.Method == HttpMethod.Get)
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { rev = 7, fields = new Dictionary<string, string> { ["System.Tags"] = "ai-factory" } }) };
             }
+
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }

@@ -90,6 +90,7 @@ public sealed class AzureDevOpsWorkItemProvider(WorkItemTriggerService workflow,
     {
         agent = null;
         revision = null;
+
         if (TryGetAddedTag(payload, projectId, triggerTag, out workItemId))
         {
             return true;
@@ -106,18 +107,21 @@ public sealed class AzureDevOpsWorkItemProvider(WorkItemTriggerService workflow,
             !tags.TryGetProperty("newValue", out var newValue) || newValue.ValueKind != JsonValueKind.String)
         {
             workItemId = 0;
+
             return false;
         }
 
         var current = (newValue.GetString() ?? string.Empty).Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var previous = tags.TryGetProperty("oldValue", out var oldValue) && oldValue.ValueKind == JsonValueKind.String ? oldValue.GetString() : null;
         var currentAgents = current.Where(value => value.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase)).ToArray();
+
         if (!current.Contains(triggerTag, StringComparer.OrdinalIgnoreCase) || currentAgents.Length != 1 || ContainsTag(previous, currentAgents[0]))
         {
             return false;
         }
 
         var candidate = currentAgents[0]["ai-factory:".Length..];
+
         if (candidate.Length is < 1 or > 64 || candidate.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')) || candidate[0] == '-')
         {
             return false;
@@ -125,6 +129,7 @@ public sealed class AzureDevOpsWorkItemProvider(WorkItemTriggerService workflow,
 
         agent = candidate;
         revision = revisionValue;
+
         return true;
     }
 

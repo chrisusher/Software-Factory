@@ -106,6 +106,13 @@ public class InvestigateCommandTests
     }
 
     [Test]
+    public void InvestigationRequiresSingleFileCli()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => InvestigateCommand.GetSandboxExecutablePath());
+        Assert.That(error!.Message, Does.Contain("self-contained single-file"));
+    }
+
+    [Test]
     public async Task SandboxUploadStreamsBinaryWithoutTextConversion()
     {
         if (OperatingSystem.IsWindows())

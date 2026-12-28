@@ -39,6 +39,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
         var tags = item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty;
         var agentTags = tags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(tag => tag.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase)).ToArray();
+
         return agentTags.Length == 1 && agentTags[0].Equals("ai-factory:" + agent, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -48,6 +49,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
         do
         {
             var path = $"_apis/wit/workitems/{id}/comments?$top=200&order=desc&api-version=7.1-preview.4";
+
             if (continuation is not null)
             {
                 path += "&continuationToken=" + Uri.EscapeDataString(continuation);
@@ -56,9 +58,11 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             response.EnsureSuccessStatusCode();
             var page = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken: cancellationToken)
                 ?? throw new InvalidOperationException("Azure DevOps returned an empty comment page.");
+
             foreach (var comment in page["comments"]?.AsArray() ?? throw new InvalidOperationException("Azure DevOps returned no comments array."))
             {
                 var state = AgentHandoffTicket.Parse(comment?["text"]?.GetValue<string>());
+
                 if (state is not null)
                 {
                     return state;
@@ -96,10 +100,12 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             });
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
             using var response = await _client.SendAsync(request, cancellationToken);
+
             if (response.IsSuccessStatusCode)
             {
                 return;
             }
+
             if ((int)response.StatusCode is not (400 or 409 or 412))
             {
                 response.EnsureSuccessStatusCode();

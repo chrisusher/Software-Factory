@@ -17,6 +17,7 @@ internal static class AgentOrchestrator
     {
         var key = Environment.GetEnvironmentVariable("AIFACTORY_LIST_AGENTS_KEY");
         var url = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
+
         if (string.IsNullOrWhiteSpace(key))
         {
             throw new InvalidOperationException("AIFACTORY_LIST_AGENTS_KEY is required.");
@@ -34,6 +35,7 @@ internal static class AgentOrchestrator
         request.Headers.Add("x-functions-key", key);
         using var response = await client.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
+
         return await response.Content.ReadFromJsonAsync<AgentDefinition[]>(cancellationToken: cancellationToken)
             ?? throw new InvalidOperationException("Registry returned an empty response.");
     }
@@ -43,6 +45,7 @@ internal static class AgentOrchestrator
         Func<string, CancellationToken, Task<bool>> verifyHandoff, CancellationToken cancellationToken)
     {
         var agents = new Dictionary<string, AgentDefinition>(StringComparer.Ordinal);
+
         foreach (var definition in snapshot)
         {
             if (definition is null || string.IsNullOrWhiteSpace(definition.Id) || string.IsNullOrWhiteSpace(definition.Instructions) ||
@@ -59,6 +62,7 @@ internal static class AgentOrchestrator
             throw new InvalidOperationException($"Unknown agent '{start}'.");
         }
         var visited = handoff?.Visited ?? [start];
+
         if (visited.Length is < 1 or > MaxHandoffs + 1 || visited.Any(string.IsNullOrWhiteSpace) ||
             visited.Distinct(StringComparer.Ordinal).Count() != visited.Length || visited[^1] != start ||
             (handoff is not null && (handoff.Visited is null || handoff.Target != start || handoff.Original is null ||
@@ -92,30 +96,37 @@ internal static class AgentOrchestrator
                 handoff.OutOfScope
             });
         var result = Parse(await runSession(sessionAgent, context, prompt, cancellationToken));
+
         if (result.Status != "handoff")
         {
             return result;
         }
+
         if (visited.Length > MaxHandoffs)
         {
             throw new InvalidOperationException("The run exceeds the four-handoff limit.");
         }
+
         if (!agents.ContainsKey(result.Target!))
         {
             throw new InvalidOperationException($"Unknown agent '{result.Target}'.");
         }
+
         if (!agent.AllowedHandoffTargets.Contains(result.Target!, StringComparer.Ordinal))
         {
             throw new InvalidOperationException($"Agent '{agent.Id}' cannot hand off to '{result.Target}'.");
         }
+
         if (visited.Contains(result.Target!, StringComparer.Ordinal))
         {
             throw new InvalidOperationException($"Agent '{result.Target}' was already visited.");
         }
+
         if (!await verifyHandoff(result.Target!, cancellationToken))
         {
             throw new InvalidOperationException($"Agent '{agent.Id}' did not write the handoff and update the work item tag to 'ai-factory:{result.Target}'.");
         }
+
         return result;
     }
 
@@ -125,6 +136,7 @@ internal static class AgentOrchestrator
         {
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
+
             if (root.ValueKind != JsonValueKind.Object || root.EnumerateObject().Count() != 3 ||
                 !root.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String ||
                 !root.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.String ||
@@ -133,12 +145,14 @@ internal static class AgentOrchestrator
                 throw new InvalidOperationException("Malformed agent response.");
             }
             var result = new AgentResult(status.GetString()!, message.GetString()!, target.GetString());
+
             if (string.IsNullOrWhiteSpace(result.Message) ||
                 (result.Status == "handoff" ? string.IsNullOrWhiteSpace(result.Target) :
                     result.Status is not ("completed" or "blocked") || result.Target is not null))
             {
                 throw new InvalidOperationException("Malformed agent response.");
             }
+
             return result;
         }
         catch (JsonException ex)

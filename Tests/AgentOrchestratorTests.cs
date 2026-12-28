@@ -34,6 +34,7 @@ public class AgentOrchestratorTests
         {
             calls.Add(agent.Id);
             Assert.That(context.Visited, Is.EqualTo(new[] { "planner" }));
+
             return Task.FromResult("{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"reviewer\"}");
         }, (_, _) => Task.FromResult(true), default);
         Assert.Multiple(() =>
@@ -53,6 +54,7 @@ public class AgentOrchestratorTests
                     Assert.That(prompt, Does.Contain("Original requirement").And.Contain("Review acceptance criteria").And.Contain("Do not implement"));
                     Assert.That(agent.AllowedHandoffTargets, Is.EqualTo(new[] { "implementer" }));
                 });
+
                 return Task.FromResult("{\"status\":\"handoff\",\"message\":\"next\",\"target\":\"implementer\"}");
             }, (_, _) => Task.FromResult(true), default);
         Assert.That(second.Status, Is.EqualTo("handoff"));
@@ -98,6 +100,7 @@ public class AgentOrchestratorTests
             (agent, _, _, _) =>
             {
                 Assert.That(agent.AllowedHandoffTargets, Is.Empty);
+
                 return Task.FromResult("{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"a5\"}");
             }, (_, _) => Task.FromResult(true), default));
         Assert.That(exception!.Message, Does.Contain("four-handoff"));

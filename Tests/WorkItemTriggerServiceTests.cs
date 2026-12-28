@@ -84,6 +84,7 @@ public class WorkItemTriggerServiceTests
         }));
         var actual = AzureDevOpsWorkItemProvider.TryGetTrigger(payload.RootElement, "p", "ai-factory", out _, out var agent, out var revision);
         Assert.That(actual, Is.EqualTo(expected));
+
         if (expected)
         {
             Assert.That(agent, Is.EqualTo("implementer"));
@@ -163,6 +164,7 @@ public class WorkItemTriggerServiceTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
     }

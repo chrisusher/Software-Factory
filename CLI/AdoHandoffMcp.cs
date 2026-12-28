@@ -12,6 +12,7 @@ internal static class AdoHandoffMcp
         }
 
         string[]? allowed;
+
         try
         {
             allowed = JsonSerializer.Deserialize<string[]>(args[3]);
@@ -27,6 +28,7 @@ internal static class AdoHandoffMcp
         }
 
         string pat;
+
         try
         {
             pat = await File.ReadAllTextAsync("/tmp/aifactory-ado-pat", cancellationToken);
@@ -37,6 +39,7 @@ internal static class AdoHandoffMcp
         }
 
         AgentHandoffContext? context;
+
         try
         {
             context = JsonSerializer.Deserialize<AgentHandoffContext>(await File.ReadAllTextAsync(args[4], cancellationToken));
@@ -53,6 +56,7 @@ internal static class AdoHandoffMcp
 
         using var provider = new AzureDevOpsWorkItemProvider(args[0], args[1], pat);
         await ServeAsync(itemId, allowed, context, provider.WriteHandoffAsync, input, output, cancellationToken);
+
         return 0;
     }
 
@@ -60,14 +64,17 @@ internal static class AdoHandoffMcp
         Func<int, AgentHandoff, CancellationToken, Task> writeHandoff, TextReader input, TextWriter output, CancellationToken cancellationToken)
     {
         var transferred = false;
+
         while (await input.ReadLineAsync(cancellationToken) is { } line)
         {
             JsonElement? id = null;
             object response;
+
             try
             {
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
+
                 if (!root.TryGetProperty("id", out var requestId))
                 {
                     continue;
@@ -122,6 +129,7 @@ internal static class AdoHandoffMcp
         {
             var parameters = root.GetProperty("params");
             var arguments = parameters.GetProperty("arguments");
+
             if (parameters.GetProperty("name").GetString() != "handoff_work_item" ||
                 arguments.ValueKind != JsonValueKind.Object || arguments.EnumerateObject().Count() != 3 ||
                 !arguments.TryGetProperty("target", out var targetValue) || targetValue.ValueKind != JsonValueKind.String ||
@@ -136,6 +144,7 @@ internal static class AdoHandoffMcp
 
             var handoff = new AgentHandoff(target, instructionsValue.GetString()!, scopeValue.GetString()!, context.Original, [.. context.Visited, target]);
             await writeHandoff(itemId, handoff, cancellationToken);
+
             return new
             {
                 content = new[] { new { type = "text", text = $"Handoff to {target} committed. Return a handoff response immediately." } }
