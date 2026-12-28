@@ -1,6 +1,8 @@
 using CLI;
 using NUnit.Framework;
 using Shared.Agents;
+using Shared.Interfaces;
+using Shared.WorkItems;
 
 namespace Tests;
 

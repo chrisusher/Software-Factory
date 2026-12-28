@@ -1,11 +1,11 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Shared.WorkItems;
 
 namespace CLI;
 
 internal sealed record AgentHandoffContext(InvestigationWorkItem Original, string[] Visited);
-internal sealed record AgentHandoff(string Target, string Instructions, string OutOfScope, InvestigationWorkItem Original, string[] Visited);
 
 internal static class AgentHandoffTicket
 {

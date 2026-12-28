@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using Shared.Enums;
 using Shared.Agents;
 using System.Text.Json;
+using Shared.Interfaces;
+using Shared.WorkItems;
 
 namespace CLI;
 

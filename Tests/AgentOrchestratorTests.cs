@@ -1,4 +1,5 @@
 using CLI;
+using Shared.WorkItems;
 using NUnit.Framework;
 using Shared.Agents;
 

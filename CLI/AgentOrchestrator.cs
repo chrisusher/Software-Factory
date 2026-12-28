@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Shared.Agents;
+using Shared.WorkItems;
 
 namespace CLI;
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CLI;
+using Shared.WorkItems;
 using NUnit.Framework;
 
 namespace Tests;

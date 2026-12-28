@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CLI;
+using Shared.WorkItems;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using NUnit.Framework;

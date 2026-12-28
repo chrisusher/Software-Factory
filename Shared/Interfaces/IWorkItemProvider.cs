@@ -1,10 +1,9 @@
 using Shared.Enums;
+using Shared.WorkItems;
 
-namespace CLI;
+namespace Shared.Interfaces;
 
-internal sealed record InvestigationWorkItem(string? Title, string? Description);
-
-internal interface IWorkItemProvider : IDisposable
+public interface IWorkItemProvider : IDisposable
 {
     Task<InvestigationWorkItem> GetAsync(int id, CancellationToken cancellationToken);
     Task<AgentHandoff?> GetHandoffAsync(int id, CancellationToken cancellationToken);

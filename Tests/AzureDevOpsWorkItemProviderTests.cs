@@ -4,6 +4,7 @@ using System.Text.Json;
 using CLI;
 using NUnit.Framework;
 using Shared.Enums;
+using Shared.WorkItems;
 
 namespace Tests;
 

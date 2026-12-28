@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using Shared.Enums;
+using Shared.Interfaces;
+using Shared.WorkItems;
 
 namespace CLI;
 
