@@ -16,6 +16,7 @@ using NUnit.Framework;
 using Services.Agents;
 using Services.Database;
 using Shared.Agents;
+using Shared.Interfaces;
 
 namespace Tests;
 
@@ -36,17 +37,22 @@ public sealed class AgentRegistryTests
     public async Task List_StoredDefinitions_ReturnsBuiltInsAndStoredDefinitions()
     {
         var options = CreateDatabaseOptions();
+        var store = new MemoryInstructionsStore();
         await using (var context = new DatabaseContext(options))
         {
-            var functions = CreateFunctions(context);
+            var functions = CreateFunctions(context, store);
             var created = await functions.Create(CreateRequest(Definition), default);
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             using var body = ReadJson(created);
             Assert.That(body.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
+            var saved = await context.AgentDefinitions.SingleAsync();
+            Assert.That(saved.Instructions, Is.Empty);
+            Assert.That(saved.InstructionsBlobPath, Does.StartWith("reviewer/"));
+            Assert.That(store.Items[saved.InstructionsBlobPath!], Is.EqualTo("Inspect the diff.\nCheck the tests."));
         }
 
         await using var readContext = new DatabaseContext(options);
-        var response = await CreateFunctions(readContext).List(CreateRequest(), default);
+        var response = await CreateFunctions(readContext, store).List(CreateRequest(), default);
         using var document = ReadJson(response);
         var agents = document.RootElement.EnumerateArray().ToDictionary(agent => agent.GetProperty("id").GetString()!);
 
@@ -67,8 +73,39 @@ public sealed class AgentRegistryTests
         var payload = JsonNode.Parse(Definition)!.AsObject();
         payload["id"] = "qa";
         payload["allowedHandoffTargets"] = new JsonArray("reviewer");
-        var handoffToCustomAgent = await CreateFunctions(readContext).Create(CreateRequest(payload.ToJsonString()), default);
+        var handoffToCustomAgent = await CreateFunctions(readContext, store).Create(CreateRequest(payload.ToJsonString()), default);
         Assert.That(handoffToCustomAgent.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task List_MissingBlobPath_RejectsStoredAgent(string? blobPath)
+    {
+        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        context.AgentDefinitions.Add(new AgentDefinition
+        {
+            Id = "reviewer",
+            Description = "Review changes",
+            Instructions = "Inline instructions are not used",
+            InstructionsBlobPath = blobPath,
+            WorkspaceAccessMode = AgentDefinition.ReadOnly
+        });
+        await context.SaveChangesAsync();
+        var error = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateFunctions(context).List(CreateRequest(), default));
+        Assert.That(error!.Message, Does.Contain("reviewer").And.Contain("instructions blob path"));
+    }
+
+    [Test]
+    public async Task Create_BlobUploadFails_DoesNotSaveDocument()
+    {
+        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        var store = new Mock<IAgentInstructionsStore>();
+        store.Setup(x => x.WriteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Storage unavailable"));
+        Assert.ThrowsAsync<IOException>(async () => await CreateFunctions(context, store.Object).Create(CreateRequest(Definition), default));
+        Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
     }
 
     [TestCase("id", "\"Planner\"", "Agent ID")]
@@ -134,10 +171,12 @@ public sealed class AgentRegistryTests
     public async Task Create_ConcurrentCosmosInsertConflict_ReturnsConflict()
     {
         await using var context = new DatabaseContext(CreateDatabaseOptions(new ConflictingInsert()));
-        var response = await CreateFunctions(context).Create(CreateRequest(Definition), default);
+        var store = new MemoryInstructionsStore();
+        var response = await CreateFunctions(context, store).Create(CreateRequest(Definition), default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(context.ChangeTracker.Entries<AgentDefinition>(), Is.Empty);
+        Assert.That(store.Items, Is.Empty);
     }
 
     [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get")]
@@ -169,6 +208,8 @@ public sealed class AgentRegistryTests
             Assert.That(agent.GetContainer(), Is.EqualTo("AgentDefinitions"));
             Assert.That(agent.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(AgentDefinition.Id) }));
             Assert.That(agent.FindProperty(nameof(AgentDefinition.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
+            Assert.That(agent.FindProperty(nameof(AgentDefinition.InstructionsBlobPath))!.GetJsonPropertyName(), Is.EqualTo("InstructionsBlobPath"));
+            Assert.That(agent.FindProperty(nameof(AgentDefinition.Instructions)), Is.Null);
             Assert.That(agent.FindProperty(nameof(AgentDefinition.AllowedHandoffTargets))!.GetElementType()!.ClrType, Is.EqualTo(typeof(string)));
         });
     }
@@ -179,8 +220,29 @@ public sealed class AgentRegistryTests
             .AddInterceptors(interceptors)
             .Options;
 
-    private static AgentRegistryFunctions CreateFunctions(DatabaseContext context) =>
-        new(new AgentRegistry(new EfAgentDefinitionRepository(context)));
+    private static AgentRegistryFunctions CreateFunctions(DatabaseContext context, IAgentInstructionsStore? store = null) =>
+        new(new AgentRegistry(new EfAgentDefinitionRepository(context), store ?? new MemoryInstructionsStore()));
+
+    private sealed class MemoryInstructionsStore : IAgentInstructionsStore
+    {
+        public Dictionary<string, string> Items { get; } = new();
+
+        public Task WriteAsync(string path, string instructions, CancellationToken cancellationToken)
+        {
+            Items.Add(path, instructions);
+
+            return Task.CompletedTask;
+        }
+
+        public Task<string> ReadAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Items[path]);
+
+        public Task DeleteAsync(string path, CancellationToken cancellationToken)
+        {
+            Items.Remove(path);
+
+            return Task.CompletedTask;
+        }
+    }
 
     private static HttpRequestData CreateRequest(string body = "")
     {
