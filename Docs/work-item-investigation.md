@@ -2,6 +2,8 @@
 
 Azure DevOps work item updates are delivered to the API's authenticated webhook. Adding the `ai-factory` tag claims the item once and queues an Azure Pipeline. The pipeline runs the CLI, which sends the work item title and description to Codex in a Docker cloud sandbox and posts the result and status back to the item. Claims are permanent, including when queueing or execution fails; use a new work item for another attempt.
 
+The investigation runs Codex with `gpt-6.1-terra` and high reasoning effort. The Docker account's configured Codex credentials must have access to that model.
+
 ## Prerequisites
 
 - An Azure DevOps Services project, an existing Azure Repos Git repository and branch, and permission to create pipeline definitions, service hooks and commits. The setup PAT needs access to those operations; the runtime PAT needs work item read and write access. The Function PAT also needs permission to queue the pipeline.

@@ -10,12 +10,10 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
 {
     private readonly HttpClient _client;
 
-    public AzureDevOpsWorkItemProvider(string organization, string project, string pat)
+    public AzureDevOpsWorkItemProvider(string organization, string project, string pat, HttpMessageHandler? handler = null)
     {
-        _client = new HttpClient
-        {
-            BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/")
-        };
+        _client = handler is null ? new HttpClient() : new HttpClient(handler);
+        _client.BaseAddress = new Uri($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}")));
     }
 
@@ -52,7 +50,8 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             var item = await GetItemAsync(id, cancellationToken);
             var revision = item["rev"]?.GetValue<int>() ?? throw new InvalidOperationException("Work item revision is missing.");
 
-            var tags = (item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty)
+            var currentTags = item["fields"]?["System.Tags"]?.GetValue<string>();
+            var tags = (currentTags ?? string.Empty)
                 .Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Where(tag => !tag.Equals("ai-factory-running", StringComparison.OrdinalIgnoreCase) &&
                     !tag.Equals("ai-factory-completed", StringComparison.OrdinalIgnoreCase) &&
@@ -76,7 +75,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
                 },
                 new
                 {
-                    op = "add",
+                    op = currentTags is null ? "add" : "replace",
                     path = "/fields/System.Tags",
                     value = string.Join("; ", tags)
                 }
