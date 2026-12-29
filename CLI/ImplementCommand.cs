@@ -116,7 +116,8 @@ internal static class ImplementCommand
             await InvestigateCommand.RunProcessAsync("sbx", ["login", "--username", dockerId, "--password-stdin"], dockerPat + "\n", null, null, cancellationToken);
             var result = await ImplementationSandbox.RunAsync(source, commit, patch, verificationCommand,
                 (sandbox, token) => ImplementationOrchestrator.RunAsync(agents, agent, item,
-                    (definition, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx", ImplementationSandbox.CodexArguments(sandbox, definition), prompt, Console.Error, sessionToken), token, handoff), cancellationToken);
+                    (definition, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx", ImplementationSandbox.CodexArguments(sandbox, definition), prompt, Console.Error, sessionToken), token, handoff),
+                cancellationToken, responseSchema: AgentOrchestrator.CreateResponseSchema(agents.Select(definition => definition.Id)));
 
             if (result.Status == AgentResultStatus.Blocked)
             {
