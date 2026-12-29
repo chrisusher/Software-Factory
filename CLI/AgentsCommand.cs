@@ -31,7 +31,14 @@ internal static class AgentsCommand
         {
             Description = "Allowed handoff target; repeat for multiple targets."
         };
-        var create = new Command("create", "Create an agent from an instructions file") { id, description, instructions, access, handoff };
+        var create = new Command("create", "Create an agent from an instructions file")
+        {
+            id,
+            description,
+            instructions,
+            access,
+            handoff
+        };
         create.SetAction(async (result, cancellationToken) => await CreateAsync(
             result.GetValue(id)!, result.GetValue(description)!, result.GetValue(instructions)!,
             result.GetValue(access)!, result.GetValue(handoff) ?? [], handler, cancellationToken));
