@@ -24,7 +24,7 @@ public class ImplementationOrchestratorTests
             new InvestigationWorkItem("title", "original requirement"), (agent, prompt, _) =>
             {
                 calls.Add(agent.Id);
-                Assert.That(prompt, Does.Contain("original requirement"));
+                Assert.That(prompt, Does.Contain("original requirement").And.Contain("verification checks you ran"));
 
                 if (agent.Id == "planner")
                     return Task.FromResult("{\"status\":\"handoff\",\"message\":\"acceptance brief\",\"target\":\"implementer\"}");
@@ -34,6 +34,29 @@ public class ImplementationOrchestratorTests
             }, default);
         Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
         Assert.That(calls, Is.EqualTo(new[] { "planner", "implementer" }));
+    }
+
+    [Test]
+    public async Task SavedWorkItemHandoffStartsTheRecipientWithInstructionsAndScope()
+    {
+        var original = new InvestigationWorkItem("title", "original requirement");
+        var handoff = new AgentHandoff("implementer", "Implement the requested change", "Do not deploy", original, ["planner", "implementer"]);
+        var calls = new List<string>();
+
+        var result = await ImplementationOrchestrator.RunAsync([Agent("planner", "implementer"), Agent("implementer")], "implementer", original,
+            (agent, prompt, _) =>
+            {
+                calls.Add(agent.Id);
+                Assert.That(prompt, Does.Contain("Implement the requested change").And.Contain("Do not deploy"));
+
+                return Task.FromResult("{\"status\":\"completed\",\"message\":\"done\",\"target\":null}");
+            }, default, handoff);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
+            Assert.That(calls, Is.EqualTo(new[] { "implementer" }));
+        });
     }
 
     [TestCase("missing")]

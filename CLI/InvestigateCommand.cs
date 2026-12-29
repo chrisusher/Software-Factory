@@ -146,6 +146,7 @@ internal static class InvestigateCommand
 
                 return 1;
             }
+
             await provider.SetStatusAsync(itemId, InvestigationStatus.Completed, cancellationToken);
 
             return 0;

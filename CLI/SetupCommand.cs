@@ -288,7 +288,7 @@ internal static class SetupCommand
         }
     }
 
-    private static string PipelineYaml(string organization, string project, string pool, string buildsUrl, string repository, string branch)
+    internal static string PipelineYaml(string organization, string project, string pool, string buildsUrl, string repository, string branch)
     {
         using var stream = typeof(SetupCommand).Assembly.GetManifestResourceStream("CLI.investigate.yml")
             ?? throw new InvalidOperationException("The investigation pipeline template is missing.");
@@ -300,10 +300,11 @@ internal static class SetupCommand
             ["__PROJECT__"] = YamlQuote(project),
             ["__BUILDS_URL__"] = YamlQuote(buildsUrl),
             ["__REPOSITORY__"] = YamlQuote(repository),
+            ["__REPOSITORY_URL__"] = YamlQuote($"https://dev.azure.com/{Uri.EscapeDataString(organization)}/{Uri.EscapeDataString(project)}/_git/{Uri.EscapeDataString(repository)}"),
             ["__BRANCH__"] = YamlQuote(branch)
         };
 
-        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__|__REPOSITORY__|__BRANCH__", match => values[match.Value]);
+        return System.Text.RegularExpressions.Regex.Replace(reader.ReadToEnd(), "__POOL__|__ORGANIZATION__|__PROJECT__|__BUILDS_URL__|__REPOSITORY__|__REPOSITORY_URL__|__BRANCH__", match => values[match.Value]);
     }
 
     private static string YamlQuote(string value) => value.Replace("'", "''", StringComparison.Ordinal);

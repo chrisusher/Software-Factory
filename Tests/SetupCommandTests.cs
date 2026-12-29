@@ -8,6 +8,21 @@ namespace Tests;
 public class SetupCommandTests
 {
     [Test]
+    public void PipelineYamlChecksOutConfiguredRefAndRunsVerifiedImplementationCommand()
+    {
+        var yaml = SetupCommand.PipelineYaml("org name", "project name", "pool", "https://storage.example/builds", "repo name", "main");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(yaml, Does.Contain("https://dev.azure.com/org%20name/project%20name/_git/repo%20name"));
+            Assert.That(yaml, Does.Contain("implement --organization"));
+            Assert.That(yaml, Does.Contain("--source-commit \"$source_commit\""));
+            Assert.That(yaml, Does.Contain("ADO_VERIFICATION_COMMAND: $(ADO_VERIFICATION_COMMAND)"));
+            Assert.That(yaml, Does.Not.Contain("__REPOSITORY_URL__"));
+        });
+    }
+
+    [Test]
     public async Task UpdatePipelineYamlAsync_ManagedYamlChanged_CommitsToSelectedBranchAndRepository()
     {
         var handler = new GitHandler("# Managed by AI Factory\nold");
