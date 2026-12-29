@@ -27,7 +27,7 @@ namespace Tests;
 public sealed partial class CosmosIntegrationTests
 {
     [Test]
-    public async Task CliLoginPersistsCredentialFromFunctionsAndCosmos()
+    public async Task CliLogin_FunctionsAndCosmosFlow_PersistsCredential()
     {
         await using (var seed = NewContext())
         {
@@ -72,7 +72,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task DeviceLoginFunctionsPersistACompleteLoginAcrossIndependentRequests()
+    public async Task DeviceLogin_IndependentFunctionRequests_PersistCompleteLogin()
     {
         var clock = new MutableClock();
         await using (var seed = NewContext())
@@ -131,7 +131,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task UnknownAmbiguousAndExpiredAccountsDoNotCreateTokens()
+    public async Task DeviceApproval_UnknownAmbiguousOrExpiredAccount_DoesNotCreateToken()
     {
         var clock = new MutableClock();
         await using var context = NewContext();
@@ -150,7 +150,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task ConcurrentDeviceApprovalsHaveOneWinnerAndOneToken()
+    public async Task DeviceApproval_ConcurrentRequests_CreatesSingleTokenForWinner()
     {
         var clock = new MutableClock();
         await using (var context = NewContext())
@@ -172,7 +172,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task PollRepairsTokenWriteFailureWithoutExtendingItsExpiry()
+    public async Task DevicePoll_TokenWriteFailure_RepairsTokenWithoutExtendingExpiry()
     {
         var clock = new MutableClock();
         await using var context = NewContext();
@@ -196,7 +196,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task AgentFunctionsCreateListAndValidateAgainstPersistedDefinitions()
+    public async Task AgentFunctions_PersistedDefinitions_CreatesListsAndValidatesAgents()
     {
         var store = new InstructionsStore();
         await using (var context = NewContext())
@@ -225,7 +225,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task ConcurrentAgentCreationLeavesOnlyTheWinningInstructions()
+    public async Task AgentCreation_ConcurrentRequests_PersistsWinningInstructionsOnly()
     {
         var store = new InstructionsStore(barrier: true);
         await using var firstContext = NewContext();
@@ -243,7 +243,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task WebhookQueuesOnceAndPersistsRevisionScopedHandoffs()
+    public async Task Webhook_DuplicateRevisionScopedRequests_QueuesOnceAndPersistsHandoffs()
     {
         var handler = new PipelineHandler();
         var configuration = WebhookConfiguration();
@@ -272,7 +272,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task WebhookQueueFailureLeavesPersistedClaimAndDoesNotRetry()
+    public async Task Webhook_QueueFailure_PreservesClaimAndDoesNotRetry()
     {
         var handler = new PipelineHandler { Status = HttpStatusCode.ServiceUnavailable };
         var configuration = WebhookConfiguration();
@@ -292,7 +292,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task ConcurrentWebhookDeliveriesQueueOnlyOnce()
+    public async Task Webhook_ConcurrentDeliveries_QueuesOnce()
     {
         var handler = new PipelineHandler();
         var configuration = WebhookConfiguration();
