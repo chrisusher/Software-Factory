@@ -2,10 +2,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Shared.Agents;
 using Shared.WorkItems;
+using Shared.Enums;
 
 namespace CLI;
 
-internal sealed record AgentResult(string Status, string Message, string? Target);
+internal sealed record AgentResult(AgentResultStatus Status, string Message, string? Target);
 
 internal static class AgentOrchestrator
 {
@@ -98,7 +99,7 @@ internal static class AgentOrchestrator
             });
         var result = Parse(await runSession(sessionAgent, context, prompt, cancellationToken));
 
-        if (result.Status != "handoff")
+        if (result.Status != AgentResultStatus.Handoff)
         {
             return result;
         }
@@ -131,7 +132,7 @@ internal static class AgentOrchestrator
         return result;
     }
 
-    private static AgentResult Parse(string json)
+    internal static AgentResult Parse(string json)
     {
         try
         {
@@ -145,11 +146,17 @@ internal static class AgentOrchestrator
             {
                 throw new InvalidOperationException("Malformed agent response.");
             }
-            var result = new AgentResult(status.GetString()!, message.GetString()!, target.GetString());
+
+            if (!Enum.TryParse<AgentResultStatus>(status.GetString(), true, out var parsedStatus))
+            {
+                throw new InvalidOperationException("Malformed agent response.");
+            }
+
+            var result = new AgentResult(parsedStatus, message.GetString()!, target.GetString());
 
             if (string.IsNullOrWhiteSpace(result.Message) ||
-                (result.Status == "handoff" ? string.IsNullOrWhiteSpace(result.Target) :
-                    result.Status is not ("completed" or "blocked") || result.Target is not null))
+                (result.Status == AgentResultStatus.Handoff ? string.IsNullOrWhiteSpace(result.Target) :
+                    result.Status is not (AgentResultStatus.Completed or AgentResultStatus.Blocked) || result.Target is not null))
             {
                 throw new InvalidOperationException("Malformed agent response.");
             }

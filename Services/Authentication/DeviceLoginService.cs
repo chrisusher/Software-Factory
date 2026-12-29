@@ -1,5 +1,6 @@
 using System.Net.Mail;
 using Shared.Authentication;
+using Shared.Enums;
 
 namespace Services.Authentication;
 
@@ -81,39 +82,39 @@ public sealed class DeviceLoginService(IDeviceLoginRepository repository, TimePr
 
         if (parts.Length != 2 || !IsUserCode(parts[0]) || parts[1].Length != 64 || !parts[1].All(Uri.IsHexDigit))
         {
-            return new PollDeviceLoginResponse("invalid");
+            return new PollDeviceLoginResponse(DeviceLoginStatus.Invalid);
         }
 
         var session = await repository.FindSessionAsync(DeviceLoginSecrets.HashSecret(parts[0]), cancellationToken);
 
         if (session is null || !DeviceLoginSecrets.Matches(parts[1], session.DeviceSecretHash))
         {
-            return new PollDeviceLoginResponse("invalid");
+            return new PollDeviceLoginResponse(DeviceLoginStatus.Invalid);
         }
 
         var now = clock.GetUtcNow();
 
         if (session.ExpiresAt <= now)
         {
-            return new PollDeviceLoginResponse("expired");
+            return new PollDeviceLoginResponse(DeviceLoginStatus.Expired);
         }
 
         if (session.ApprovedAt is null)
         {
-            return new PollDeviceLoginResponse("pending");
+            return new PollDeviceLoginResponse(DeviceLoginStatus.Pending);
         }
 
         var tokenRecord = CreateToken(session, now);
 
         if (tokenRecord.ExpiresAt <= now)
         {
-            return new PollDeviceLoginResponse("expired");
+            return new PollDeviceLoginResponse(DeviceLoginStatus.Expired);
         }
 
         // Repair a failed token write after the conditional approval succeeded.
         await repository.EnsureTokenAsync(tokenRecord, cancellationToken);
 
-        return new PollDeviceLoginResponse("approved", DeviceLoginSecrets.DeriveToken(parts[1]), tokenRecord.ExpiresAt);
+        return new PollDeviceLoginResponse(DeviceLoginStatus.Approved, DeviceLoginSecrets.DeriveToken(parts[1]), tokenRecord.ExpiresAt);
     }
 
     private static bool IsUserCode(string? code) => code is { Length: 8 } && code.All(c => c is >= '0' and <= '9');

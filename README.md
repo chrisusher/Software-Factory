@@ -31,6 +31,10 @@ dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 --severity i
 
 Run the same commands without `--verify-no-changes` to apply available fixes.
 
+## Tests
+
+The NUnit suite runs the Cosmos DB emulator integration tests by default and requires Docker. To skip them when Docker is unavailable, set `AIFACTORY_RUN_COSMOS_TESTS=0`. See [Cosmos integration tests](Docs/cosmos-integration-tests.md).
+
 ## CLI
 
 The CLI project builds an `aifactory` executable. Run `aifactory login user@example.com` to start a device login. See [device login setup](Docs/device-login.md) for configuration and account requirements.

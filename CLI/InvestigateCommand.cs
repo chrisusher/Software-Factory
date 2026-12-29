@@ -127,12 +127,12 @@ internal static class InvestigateCommand
                 },
                 (target, token) => IsHandoffCommittedAsync(provider, itemId, baselineVisited, target, token), cancellationToken);
 
-            if (result.Status != "handoff" && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
+            if (result.Status != AgentResultStatus.Handoff && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
             {
                 throw new InvalidOperationException("The agent committed a handoff but did not return a handoff response.");
             }
 
-            if (result.Status == "handoff")
+            if (result.Status == AgentResultStatus.Handoff)
             {
                 Console.WriteLine($"Handoff to {result.Target} recorded; a separate pipeline will start the receiving agent.");
 
@@ -140,7 +140,7 @@ internal static class InvestigateCommand
             }
             await provider.AddCommentAsync(itemId, $"AI Factory investigation {result.Status}:\n\n{result.Message}", cancellationToken);
 
-            if (result.Status == "blocked")
+            if (result.Status == AgentResultStatus.Blocked)
             {
                 await provider.SetStatusAsync(itemId, InvestigationStatus.Failed, cancellationToken);
 
