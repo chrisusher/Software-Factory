@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Shared.Agents;
 using Shared.Enums;
 
 namespace CLI;
@@ -139,11 +138,4 @@ internal static class ImplementationSandbox
         return result ?? throw new InvalidOperationException("No agent result was returned.");
     }
 
-    internal static string[] CodexArguments(string sandbox, AgentDefinition agent) =>
-    [
-        "--cloud", "--no-input", "exec", "-i", sandbox, "codex", "exec",
-        "--model", InvestigateCommand.DefaultModel, "--effort", InvestigateCommand.DefaultReasoningEffort,
-        "--sandbox", agent.WorkspaceAccessMode, "-c", "approval_policy=\"never\"", "-C", "/tmp/aifactory-repo",
-        "--output-schema", "/tmp/aifactory-response-schema.json", "-"
-    ];
 }
