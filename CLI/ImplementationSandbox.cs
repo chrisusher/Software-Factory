@@ -12,7 +12,7 @@ internal static class ImplementationSandbox
         InvestigateCommand.RunProcessAsync(executable, arguments, input, null, Console.Error, cancellationToken, inputStream);
 
     internal static async Task<AgentResult> RunAsync(string sourceDirectory, string sourceCommit, string patchPath, string verificationCommand,
-        Func<string, CancellationToken, Task<AgentResult>> runAgents, CancellationToken cancellationToken, ProcessRunner? run = null)
+        Func<string, CancellationToken, Task<AgentResult>> runAgents, CancellationToken cancellationToken, ProcessRunner? run = null, string? responseSchema = null)
     {
         run ??= RunProcessAsync;
         sourceDirectory = Path.GetFullPath(sourceDirectory);
@@ -76,7 +76,8 @@ internal static class ImplementationSandbox
                 await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
                     "set -eu; mkdir /tmp/aifactory-source; tar -xf - -C /tmp/aifactory-source; git clone --quiet --no-local /tmp/aifactory-source /tmp/aifactory-repo; test \"$(git -C /tmp/aifactory-repo rev-parse HEAD)\" = \"$1\"; rm -rf /tmp/aifactory-source", "sh", sourceCommit], null, input, cancellationToken);
             }
-            await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, null, cancellationToken);
+            await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"],
+                responseSchema ?? AgentOrchestrator.ResponseSchema, null, cancellationToken);
             result = await runAgents(sandbox, cancellationToken);
 
             if (result.Status == AgentResultStatus.Completed)
