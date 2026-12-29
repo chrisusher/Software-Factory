@@ -105,7 +105,6 @@ internal static class InvestigateCommand
             var auth = Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}"));
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
                 "read -r auth; git -c http.extraheader=\"AUTHORIZATION: basic $auth\" clone --branch \"$1\" -- \"$2\" /tmp/aifactory-repo", "sh", branch, repoUrl], auth + "\n", cancellationToken, displayOutput: false);
-            var sourceCommit = (await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "rev-parse", "HEAD"], null, cancellationToken, displayOutput: false)).Trim();
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, cancellationToken, displayOutput: false);
 
             var executablePath = GetSandboxExecutablePath();
@@ -128,12 +127,12 @@ internal static class InvestigateCommand
                 },
                 (target, token) => IsHandoffCommittedAsync(provider, itemId, baselineVisited, target, token), cancellationToken);
 
-            if (result.Status != "handoff" && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
+            if (result.Status != AgentResultStatus.Handoff && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
             {
                 throw new InvalidOperationException("The agent committed a handoff but did not return a handoff response.");
             }
 
-            if (result.Status == "handoff")
+            if (result.Status == AgentResultStatus.Handoff)
             {
                 Console.WriteLine($"Handoff to {result.Target} recorded; a separate pipeline will start the receiving agent.");
 
@@ -141,19 +140,13 @@ internal static class InvestigateCommand
             }
             await provider.AddCommentAsync(itemId, $"AI Factory investigation {result.Status}:\n\n{result.Message}", cancellationToken);
 
-            if (result.Status == "blocked")
+            if (result.Status == AgentResultStatus.Blocked)
             {
                 await provider.SetStatusAsync(itemId, InvestigationStatus.Failed, cancellationToken);
 
                 return 1;
             }
 
-            await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "add", "-N", "--", "."], null, cancellationToken, displayOutput: false);
-            var patch = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "diff", "--binary", sourceCommit], null, cancellationToken, displayOutput: false);
-            using var publisher = new AzureDevOpsPullRequestPublisher(organization, project, repository, pat);
-            var publication = await publisher.PublishAsync(itemId, branch, sourceCommit, patch, cancellationToken);
-            var action = publication.Reused ? "reused" : "published";
-            await provider.AddCommentAsync(itemId, $"AI Factory investigation completed: {result.Message}\n\nDraft pull request {action}: {publication.Url}", cancellationToken);
             await provider.SetStatusAsync(itemId, InvestigationStatus.Completed, cancellationToken);
 
             return 0;
@@ -186,7 +179,7 @@ internal static class InvestigateCommand
             try
             {
                 using var failureTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                await provider.AddCommentAsync(itemId, $"AI Factory investigation failed. {ex.Message}", failureTimeout.Token);
+                await provider.AddCommentAsync(itemId, "AI Factory investigation failed. See the pipeline run for details.", failureTimeout.Token);
                 await provider.SetStatusAsync(itemId, InvestigationStatus.Failed, failureTimeout.Token);
             }
             catch (Exception reportError) when (reportError is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException)

@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using Shared.Authentication;
+using Shared.Enums;
 
 namespace CLI;
 
@@ -32,7 +33,8 @@ internal static class LoginCommand
             login,
             AgentsCommand.Create(handler),
             SetupCommand.CreateCommand(),
-            InvestigateCommand.Create()
+            InvestigateCommand.Create(),
+            ImplementCommand.Create()
         };
     }
 
@@ -75,12 +77,12 @@ internal static class LoginCommand
                 var poll = await pollResponse.Content.ReadFromJsonAsync<PollDeviceLoginResponse>(cancellationToken: cancellationToken)
                     ?? throw new InvalidOperationException("The API returned an empty response.");
 
-                if (poll.Status == "pending")
+                if (poll.Status == DeviceLoginStatus.Pending)
                 {
                     continue;
                 }
 
-                if (poll.Status != "approved" || string.IsNullOrEmpty(poll.Token) || poll.ExpiresAt is null)
+                if (poll.Status != DeviceLoginStatus.Approved || string.IsNullOrEmpty(poll.Token) || poll.ExpiresAt is null)
                 {
                     Console.Error.WriteLine("The device login expired or was invalid. Start again.");
 

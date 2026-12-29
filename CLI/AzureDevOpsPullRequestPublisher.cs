@@ -52,7 +52,7 @@ internal sealed class AzureDevOpsPullRequestPublisher : IDisposable
             throw new InvalidOperationException("The agent returned an empty patch; no pull request was published.");
         }
 
-        if (baseCommit.Length != 40 || !baseCommit.All(Uri.IsHexDigit))
+        if (baseCommit.Length is not (40 or 64) || !baseCommit.All(Uri.IsHexDigit))
         {
             throw new InvalidOperationException("The patch source commit is invalid; no pull request was published.");
         }
