@@ -82,6 +82,8 @@ internal static class ImplementCommand
         }
 
         using IWorkItemProvider provider = new AzureDevOpsWorkItemProvider(organization, project, pat);
+        var sessionStarted = false;
+        string[]? baselineVisited = null;
 
         try
         {
@@ -114,19 +116,24 @@ internal static class ImplementCommand
             await provider.AddCommentAsync(itemId, "AI Factory started implementing this work item.", cancellationToken);
             var agents = await AgentOrchestrator.LoadRegistryAsync(cancellationToken);
             await InvestigateCommand.RunProcessAsync("sbx", ["login", "--username", dockerId, "--password-stdin"], dockerPat + "\n", null, null, cancellationToken);
-            var baselineVisited = handoff?.Visited ?? [agent];
+            baselineVisited = handoff?.Visited ?? [agent];
             var result = await ImplementationSandbox.RunAsync(source, commit, patch, verificationCommand,
                 async (sandbox, token) =>
                 {
                     return await AgentOrchestrator.RunAsync(agents, agent, item, handoff,
-                        (definition, _, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx",
-                            InvestigateCommand.CodexExecArguments(sandbox, definition), prompt, Console.Error, sessionToken),
+                        (definition, _, prompt, sessionToken) =>
+                        {
+                            sessionStarted = true;
+
+                            return InvestigateCommand.RunAgentProcessAsync("sbx",
+                                InvestigateCommand.CodexExecArguments(sandbox, definition), prompt, Console.Error, sessionToken);
+                        },
                         async (pendingHandoff, sessionToken) =>
                         {
                             await provider.WriteHandoffAsync(itemId, pendingHandoff, sessionToken);
 
                             return true;
-                        }, token);
+                        }, token, AgentWorkflow.Implementation);
                 },
                 cancellationToken, responseSchema: AgentOrchestrator.CreateResponseSchema(agents.Select(definition => definition.Id)));
 
@@ -162,6 +169,27 @@ internal static class ImplementCommand
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException or JsonException or ArgumentException)
         {
             Console.Error.WriteLine($"Implementation failed: {ex.Message}");
+
+            if (sessionStarted && baselineVisited is not null)
+            {
+                try
+                {
+                    using var checkTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+                    if (await InvestigateCommand.IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, checkTimeout.Token))
+                    {
+                        Console.Error.WriteLine("The handoff was already committed; leaving the receiving pipeline's status unchanged.");
+
+                        return 1;
+                    }
+                }
+                catch (Exception checkError) when (checkError is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException or JsonException)
+                {
+                    Console.Error.WriteLine($"Could not determine whether a handoff was committed; leaving the work item status unchanged: {checkError.Message}");
+
+                    return 1;
+                }
+            }
 
             try
             {
