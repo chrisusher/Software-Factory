@@ -2,6 +2,7 @@ using CLI;
 using Shared.WorkItems;
 using NUnit.Framework;
 using Shared.Agents;
+using Shared.Enums;
 
 namespace Tests;
 
@@ -16,12 +17,12 @@ public class AgentOrchestratorTests
     };
     private static readonly InvestigationWorkItem Item = new("Original title", "Original requirement");
 
-    [TestCase("completed")]
-    [TestCase("blocked")]
-    public async Task DirectCompletionAndBlockerReturnTheirMessages(string status)
+    [TestCase(AgentResultStatus.Completed, "completed")]
+    [TestCase(AgentResultStatus.Blocked, "blocked")]
+    public async Task DirectCompletionAndBlockerReturnTheirMessages(AgentResultStatus status, string wireStatus)
     {
         var result = await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
-            (_, _, _, _) => Task.FromResult($"{{\"status\":\"{status}\",\"message\":\"details\",\"target\":null}}"),
+            (_, _, _, _) => Task.FromResult($"{{\"status\":\"{wireStatus}\",\"message\":\"details\",\"target\":null}}"),
             (_, _) => Task.FromResult(true), default);
         Assert.That(result, Is.EqualTo(new AgentResult(status, "details", null)));
     }
@@ -40,7 +41,7 @@ public class AgentOrchestratorTests
         }, (_, _) => Task.FromResult(true), default);
         Assert.Multiple(() =>
         {
-            Assert.That(first.Status, Is.EqualTo("handoff"));
+            Assert.That(first.Status, Is.EqualTo(AgentResultStatus.Handoff));
             Assert.That(calls, Is.EqualTo(new[] { "planner" }));
         });
 
@@ -58,7 +59,7 @@ public class AgentOrchestratorTests
 
                 return Task.FromResult("{\"status\":\"handoff\",\"message\":\"next\",\"target\":\"implementer\"}");
             }, (_, _) => Task.FromResult(true), default);
-        Assert.That(second.Status, Is.EqualTo("handoff"));
+        Assert.That(second.Status, Is.EqualTo(AgentResultStatus.Handoff));
         Assert.That(calls, Is.EqualTo(new[] { "planner", "reviewer" }));
     }
 

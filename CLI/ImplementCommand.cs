@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Text.Json;
 using Shared.Interfaces;
+using Shared.Enums;
 
 namespace CLI;
 
@@ -53,7 +54,7 @@ internal static class ImplementCommand
                     (definition, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx", ImplementationSandbox.CodexArguments(sandbox, definition), prompt, Console.Error, sessionToken), token), cancellationToken);
             Console.WriteLine(JsonSerializer.Serialize(result));
 
-            return result.Status == "completed" ? 0 : 1;
+            return result.Status == AgentResultStatus.Completed ? 0 : 1;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException or JsonException or ArgumentException)
         {

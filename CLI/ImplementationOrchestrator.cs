@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Shared.Agents;
 using Shared.WorkItems;
+using Shared.Enums;
 
 namespace CLI;
 
@@ -49,7 +50,7 @@ internal static class ImplementationOrchestrator
                 "Accepted handoff brief (JSON): " + JsonSerializer.Serialize(brief);
             var result = AgentOrchestrator.Parse(await runSession(agent, prompt, cancellationToken));
 
-            if (result.Status != "handoff")
+            if (result.Status != AgentResultStatus.Handoff)
             {
                 return result;
             }

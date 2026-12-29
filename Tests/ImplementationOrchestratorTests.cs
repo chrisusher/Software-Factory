@@ -1,6 +1,7 @@
 using CLI;
 using NUnit.Framework;
 using Shared.Agents;
+using Shared.Enums;
 using Shared.WorkItems;
 
 namespace Tests;
@@ -31,7 +32,7 @@ public class ImplementationOrchestratorTests
 
                 return Task.FromResult("{\"status\":\"completed\",\"message\":\"done\",\"target\":null}");
             }, default);
-        Assert.That(result.Status, Is.EqualTo("completed"));
+        Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
         Assert.That(calls, Is.EqualTo(new[] { "planner", "implementer" }));
     }
 

@@ -1,5 +1,7 @@
 namespace Shared.Authentication;
 
+using Shared.Enums;
+
 public sealed record StartDeviceLoginRequest(string Email);
 
 public sealed record StartDeviceLoginResponse(
@@ -12,4 +14,4 @@ public sealed record ApproveDeviceLoginRequest(string UserCode);
 
 public sealed record PollDeviceLoginRequest(string DeviceCode);
 
-public sealed record PollDeviceLoginResponse(string Status, string? Token = null, DateTimeOffset? ExpiresAt = null);
+public sealed record PollDeviceLoginResponse(DeviceLoginStatus Status, string? Token = null, DateTimeOffset? ExpiresAt = null);

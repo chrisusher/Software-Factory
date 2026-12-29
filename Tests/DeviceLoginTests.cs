@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using CLI;
 using Shared.Authentication;
+using Shared.Enums;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Moq;
@@ -33,13 +34,13 @@ public sealed class DeviceLoginTests
         var session = (await service.StartAsync("USER@example.com"))!;
         Assert.That(session.UserCode, Does.Match("^[0-9]{8}$"));
         Assert.That(session.ExpiresAt, Is.EqualTo(clock.Now.AddMinutes(10)));
-        Assert.That((await service.PollAsync(session.DeviceCode)).Status, Is.EqualTo("pending"));
+        Assert.That((await service.PollAsync(session.DeviceCode)).Status, Is.EqualTo(DeviceLoginStatus.Pending));
         Assert.That(await service.ApproveAsync(session.UserCode), Is.True);
 
         var response = await service.PollAsync(session.DeviceCode);
         Assert.Multiple(() =>
         {
-            Assert.That(response.Status, Is.EqualTo("approved"));
+            Assert.That(response.Status, Is.EqualTo(DeviceLoginStatus.Approved));
             Assert.That(response.Token, Is.Not.Null.And.Length.EqualTo(64));
             Assert.That(response.ExpiresAt, Is.EqualTo(clock.Now.AddHours(4)));
             Assert.That(store.Tokens, Has.Count.EqualTo(1));
@@ -50,7 +51,7 @@ public sealed class DeviceLoginTests
         });
 
         var wrongSecret = session.UserCode + "." + new string('A', 64);
-        Assert.That((await service.PollAsync(wrongSecret)).Status, Is.EqualTo("invalid"));
+        Assert.That((await service.PollAsync(wrongSecret)).Status, Is.EqualTo(DeviceLoginStatus.Invalid));
         Assert.That(await service.ApproveAsync(session.UserCode), Is.False);
         Assert.That((await service.PollAsync(session.DeviceCode)).Token, Is.EqualTo(response.Token));
         Assert.That(store.Tokens, Has.Count.EqualTo(1));
@@ -61,10 +62,10 @@ public sealed class DeviceLoginTests
     {
         var session = (await service.StartAsync("user@example.com"))!;
         Assert.That(await service.ApproveAsync("123"), Is.False);
-        Assert.That((await service.PollAsync("bad")).Status, Is.EqualTo("invalid"));
+        Assert.That((await service.PollAsync("bad")).Status, Is.EqualTo(DeviceLoginStatus.Invalid));
         clock.Now = session.ExpiresAt;
         Assert.That(await service.ApproveAsync(session.UserCode), Is.False);
-        Assert.That((await service.PollAsync(session.DeviceCode)).Status, Is.EqualTo("expired"));
+        Assert.That((await service.PollAsync(session.DeviceCode)).Status, Is.EqualTo(DeviceLoginStatus.Expired));
         Assert.That(store.Tokens, Is.Empty);
     }
 
@@ -119,7 +120,7 @@ public sealed class DeviceLoginTests
         Assert.That(store.Tokens, Is.Empty);
         clock.Now = clock.Now.AddMinutes(1);
         var poll = await service.PollAsync(session.DeviceCode);
-        Assert.That(poll.Status, Is.EqualTo("approved"));
+        Assert.That(poll.Status, Is.EqualTo(DeviceLoginStatus.Approved));
         Assert.That(store.Tokens, Has.Count.EqualTo(1));
         Assert.That(store.Tokens[0].TimeToLiveSeconds, Is.EqualTo(14_340));
     }

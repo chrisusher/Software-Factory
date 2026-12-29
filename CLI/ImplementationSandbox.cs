@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Shared.Agents;
+using Shared.Enums;
 
 namespace CLI;
 
@@ -32,6 +33,12 @@ internal static class ImplementationSandbox
         {
             throw new InvalidOperationException("The source commit could not be verified.");
         }
+        var objectFormat = (await run("git", ["-C", sourceDirectory, "rev-parse", "--show-object-format"], null, null, cancellationToken)).Trim();
+
+        if (objectFormat is not ("sha1" or "sha256"))
+        {
+            throw new InvalidOperationException("The source repository uses an unsupported Git object format.");
+        }
         var tree = await run("git", ["-C", sourceDirectory, "ls-tree", "-r", sourceCommit], null, null, cancellationToken);
 
         if (tree.Split('\n').Any(line => line.StartsWith("160000 ", StringComparison.Ordinal)))
@@ -57,7 +64,7 @@ internal static class ImplementationSandbox
             }
             var gitDirectory = Path.Combine(temporary, "source.git");
             var archive = Path.Combine(temporary, "source.tar");
-            await run("git", ["init", "--bare", "--quiet", gitDirectory], null, null, cancellationToken);
+            await run("git", ["init", "--bare", "--quiet", "--object-format", objectFormat, gitDirectory], null, null, cancellationToken);
             await run("git", ["-C", gitDirectory, "-c", "protocol.file.allow=always", "fetch", "--quiet", "--depth=1", "--no-tags", sourceDirectory, sourceCommit], null, null, cancellationToken);
             await run("git", ["-C", gitDirectory, "update-ref", "refs/heads/snapshot", "FETCH_HEAD"], null, null, cancellationToken);
             await run("git", ["-C", gitDirectory, "symbolic-ref", "HEAD", "refs/heads/snapshot"], null, null, cancellationToken);
@@ -72,11 +79,11 @@ internal static class ImplementationSandbox
             await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, null, cancellationToken);
             result = await runAgents(sandbox, cancellationToken);
 
-            if (result.Status == "completed")
+            if (result.Status == AgentResultStatus.Completed)
             {
                 await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "set -eu; cd /tmp/aifactory-repo; sh -c \"$1\"", "sh", verificationCommand], null, null, cancellationToken);
                 patch = await run("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
-                    "set -eu; cd /tmp/aifactory-repo; git add -A -- .; git diff --cached --binary --full-index --no-ext-diff --no-textconv \"$1\" --", "sh", sourceCommit], null, null, cancellationToken);
+                    "set -eu; cd /tmp/aifactory-repo; git add -A -- .; git diff --cached --binary --full-index --no-ext-diff --no-textconv \"$1\" -- | base64 | tr -d '\\n'", "sh", sourceCommit], null, null, cancellationToken);
             }
         }
         finally
@@ -111,10 +118,8 @@ internal static class ImplementationSandbox
                     options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
                 }
                 await using (var stream = new FileStream(temporaryPatch, options))
-                await using (var writer = new StreamWriter(stream))
                 {
-                    await writer.WriteAsync(patch.AsMemory(), cancellationToken);
-                    await writer.FlushAsync(cancellationToken);
+                    await stream.WriteAsync(Convert.FromBase64String(patch), cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporaryPatch, patchPath);

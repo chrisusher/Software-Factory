@@ -1,6 +1,7 @@
 using CLI;
 using NUnit.Framework;
 using Shared.Agents;
+using Shared.Enums;
 using Shared.WorkItems;
 
 namespace Tests;
@@ -21,13 +22,14 @@ public class ImplementationSandboxTests
                 Assert.That(File.Exists(Path.Combine(fixture.Workspace, "exported.txt")), Is.True, "export-ignore must not drop tracked files");
                 await File.WriteAllTextAsync(Path.Combine(fixture.Workspace, "tracked.txt"), "sandbox", token);
                 await File.WriteAllBytesAsync(Path.Combine(fixture.Workspace, "binary.dat"), [0, 255, 1, 128], token);
+                await File.WriteAllBytesAsync(Path.Combine(fixture.Workspace, "latin.txt"), [99, 97, 102, 233, 10], token);
                 await File.WriteAllTextAsync(Path.Combine(fixture.Workspace, "added.txt"), "new", token);
                 await Fixture.Process("git", ["-C", fixture.Workspace, "add", "."]);
                 await Fixture.Process("git", ["-C", fixture.Workspace, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "agent commit"]);
 
-                return new AgentResult("completed", "done", null);
+                return new AgentResult(AgentResultStatus.Completed, "done", null);
             }, default, fixture.RunAsync);
-        Assert.That(result.Status, Is.EqualTo("completed"));
+        Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
         Assert.That(fixture.Removed, Is.True);
         Assert.That(fixture.TemporaryDirectory, Does.Not.Exist);
         await Fixture.Process("git", ["-C", fixture.Source, "reset", "--hard", fixture.Commit]);
@@ -37,8 +39,24 @@ public class ImplementationSandboxTests
         {
             Assert.That(File.ReadAllText(Path.Combine(fixture.Source, "tracked.txt")), Is.EqualTo("sandbox"));
             Assert.That(File.ReadAllBytes(Path.Combine(fixture.Source, "binary.dat")), Is.EqualTo(new byte[] { 0, 255, 1, 128 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(fixture.Source, "latin.txt")), Is.EqualTo(new byte[] { 99, 97, 102, 233, 10 }));
             Assert.That(File.ReadAllText(Path.Combine(fixture.Source, "added.txt")), Is.EqualTo("new"));
             Assert.That(File.ReadAllText(Path.Combine(fixture.Source, "verification.txt")), Is.EqualTo("checked"));
+        });
+    }
+
+    [Test]
+    public async Task TransfersSha256RepositorySnapshot()
+    {
+        using var fixture = await Fixture.CreateAsync("sha256");
+        var patch = Path.Combine(fixture.Root, "changes.patch");
+        var result = await ImplementationSandbox.RunAsync(fixture.Source, fixture.Commit, patch, "true",
+            (_, _) => Task.FromResult(new AgentResult(AgentResultStatus.Completed, "done", null)), default, fixture.RunAsync);
+        Assert.Multiple(() =>
+        {
+            Assert.That(fixture.Commit, Has.Length.EqualTo(64));
+            Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
+            Assert.That(fixture.Removed, Is.True);
         });
     }
 
@@ -54,7 +72,7 @@ public class ImplementationSandboxTests
         fixture.Failure = failure;
         var patch = Path.Combine(fixture.Root, "changes.patch");
         Assert.CatchAsync<Exception>(async () => await ImplementationSandbox.RunAsync(fixture.Source, fixture.Commit, patch, "true",
-            (_, _) => failure == "cancel" ? throw new OperationCanceledException() : Task.FromResult(new AgentResult("completed", "done", null)),
+            (_, _) => failure == "cancel" ? throw new OperationCanceledException() : Task.FromResult(new AgentResult(AgentResultStatus.Completed, "done", null)),
             default, fixture.RunAsync));
         Assert.Multiple(() =>
         {
@@ -70,10 +88,10 @@ public class ImplementationSandboxTests
         using var fixture = await Fixture.CreateAsync();
         var patch = Path.Combine(fixture.Root, "changes.patch");
         var result = await ImplementationSandbox.RunAsync(fixture.Source, fixture.Commit, patch, "exit 42",
-            (_, _) => Task.FromResult(new AgentResult("blocked", "blocked", null)), default, fixture.RunAsync);
+            (_, _) => Task.FromResult(new AgentResult(AgentResultStatus.Blocked, "blocked", null)), default, fixture.RunAsync);
         Assert.Multiple(() =>
         {
-            Assert.That(result.Status, Is.EqualTo("blocked"));
+            Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Blocked));
             Assert.That(patch, Does.Not.Exist);
             Assert.That(fixture.Removed, Is.True);
         });
@@ -109,13 +127,13 @@ public class ImplementationSandboxTests
             get; set;
         }
 
-        public static async Task<Fixture> CreateAsync()
+        public static async Task<Fixture> CreateAsync(string objectFormat = "sha1")
         {
             if (OperatingSystem.IsWindows())
                 Assert.Ignore("Requires Git, tar, and a POSIX shell.");
             var f = new Fixture();
             Directory.CreateDirectory(f.Source);
-            await Process("git", ["-C", f.Source, "init", "--quiet"]);
+            await Process("git", ["-C", f.Source, "init", "--quiet", "--object-format", objectFormat]);
             await Process("git", ["-C", f.Source, "config", "user.name", "Test"]);
             await Process("git", ["-C", f.Source, "config", "user.email", "test@example.com"]);
             await File.WriteAllTextAsync(Path.Combine(f.Source, "tracked.txt"), "original");
@@ -135,6 +153,9 @@ public class ImplementationSandboxTests
                 TemporaryDirectory = Path.GetDirectoryName(args[3]);
 
             if (executable != "sbx")
+                return await InvestigateCommand.RunProcessAsync(executable, args, input, null, null, token, stream);
+
+            if (executable == "git" && args.Contains("init") && Failure is null)
                 return await InvestigateCommand.RunProcessAsync(executable, args, input, null, null, token, stream);
 
             if (args.Contains("run"))
