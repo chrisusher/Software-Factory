@@ -87,7 +87,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task DeviceSessionUsesExpectedDocumentAndRejectsStaleApproval()
+    public async Task DeviceSession_ExpectedDocumentAndStaleApproval_RejectsStaleApproval()
     {
         var id = Guid.NewGuid().ToString("N");
         await using var firstContext = NewContext();
@@ -133,7 +133,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task TokensPreserveExpiryAndArePartitionedByUser()
+    public async Task LoginTokens_UserPartitionAndExpiry_PersistCorrectly()
     {
         var id = Guid.NewGuid().ToString("N");
         var expiry = DateTimeOffset.UtcNow.AddHours(2);
@@ -158,7 +158,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task ExpiredDeviceSessionIsRemovedByCosmosTtl()
+    public async Task DeviceSession_ExpiredDocument_CosmosTtlRemovesSession()
     {
         var id = Guid.NewGuid().ToString("N");
         await using var context = NewContext();
@@ -191,7 +191,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task AgentDefinitionsAndWorkItemClaimsPersistAndRejectDuplicates()
+    public async Task AgentDefinitionsAndWorkItemClaims_PersistedData_RejectsDuplicates()
     {
         var id = Guid.NewGuid().ToString("N");
         await using var firstContext = NewContext();
