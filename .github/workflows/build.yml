@@ -23,9 +23,11 @@ jobs:
         run: dotnet restore API/API.csproj
       - name: Build solution
         run: dotnet build AI-Factory.slnx --configuration Release --no-restore
+      - name: Build formatter code fixes
+        run: dotnet build Formatting.CodeFixes/AI-Factory.Formatting.CodeFixes.csproj --no-restore
       - name: Verify C# whitespace formatting
         run: dotnet format whitespace AI-Factory.slnx --verify-no-changes --no-restore
       - name: Verify custom formatting diagnostics
-        run: dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 --severity info --verify-no-changes --no-restore
+        run: dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 AT0003 --severity info --verify-no-changes --no-restore
       - name: Run NUnit tests
         run: dotnet test AI-Factory.slnx --configuration Release --no-build --no-restore

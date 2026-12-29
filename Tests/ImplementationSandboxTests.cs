@@ -100,7 +100,10 @@ public class ImplementationSandboxTests
     [Test]
     public void CodexInvocation_SharedWorkspaceAndAgentAccess_RequiresNoHandoffCredentials()
     {
-        var args = ImplementationSandbox.CodexArguments("sandbox", new AgentDefinition { WorkspaceAccessMode = "workspace-write" });
+        var args = ImplementationSandbox.CodexArguments("sandbox", new AgentDefinition
+        {
+            WorkspaceAccessMode = "workspace-write"
+        });
         Assert.Multiple(() =>
         {
             Assert.That(args, Does.Contain("/tmp/aifactory-repo").And.Contain("workspace-write"));

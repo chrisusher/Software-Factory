@@ -93,7 +93,11 @@ public sealed class EfDeviceLoginRepositoryTests
         services.AddSingleton<IConfiguration>(configuration);
         global::Services.Services.AddServices(services, configuration, false);
 
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
         using var scope = provider.CreateScope();
         Assert.That(scope.ServiceProvider.GetRequiredService<DeviceLoginService>(), Is.Not.Null);
         Assert.That(scope.ServiceProvider.GetRequiredService<WorkItemTriggerService>(), Is.Not.Null);
@@ -106,7 +110,11 @@ public sealed class EfDeviceLoginRepositoryTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         await using var context = new DatabaseContext(options);
-        context.Users.Add(new AccountUser { Id = "user-1", Email = "User@Example.com" });
+        context.Users.Add(new AccountUser
+        {
+            Id = "user-1",
+            Email = "User@Example.com"
+        });
         await context.SaveChangesAsync();
         var repository = new EfDeviceLoginRepository(context);
 
@@ -130,7 +138,13 @@ public sealed class EfDeviceLoginRepositoryTests
         Assert.That((await repository.FindSessionAsync(session.Id, default))!.ApprovedAt, Is.EqualTo(loaded.ApprovedAt));
 
         var expiry = DateTimeOffset.UtcNow.AddHours(4);
-        var token = new LoginToken { Id = "token-hash", UserId = "user-1", ExpiresAt = expiry, TimeToLiveSeconds = 14_400 };
+        var token = new LoginToken
+        {
+            Id = "token-hash",
+            UserId = "user-1",
+            ExpiresAt = expiry,
+            TimeToLiveSeconds = 14_400
+        };
         await repository.EnsureTokenAsync(token, default);
         await repository.EnsureTokenAsync(new LoginToken
         {
@@ -184,8 +198,16 @@ public sealed class EfDeviceLoginRepositoryTests
             .Options;
         await using var context = new DatabaseContext(options);
         context.Users.AddRange(
-            new AccountUser { Id = "one", Email = "user@example.com" },
-            new AccountUser { Id = "two", Email = "USER@example.com" });
+            new AccountUser
+            {
+                Id = "one",
+                Email = "user@example.com"
+            },
+            new AccountUser
+            {
+                Id = "two",
+                Email = "USER@example.com"
+            });
         await context.SaveChangesAsync();
         var repository = new EfDeviceLoginRepository(context);
         Assert.ThrowsAsync<InvalidOperationException>(async () => await repository.FindUserByEmailAsync("user@example.com", default));

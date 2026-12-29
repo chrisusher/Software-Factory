@@ -37,7 +37,10 @@ public sealed partial class CosmosIntegrationTests
         await emulator.StartAsync();
         // The vNext emulator uses HTTP and gateway mode. The SDK expects an HTTPS
         // endpoint, so the module's handler routes requests to this container only.
-        endpoint = new UriBuilder(emulator.GetAccountEndpoint()) { Scheme = Uri.UriSchemeHttps }.Uri.ToString();
+        endpoint = new UriBuilder(emulator.GetAccountEndpoint())
+        {
+            Scheme = Uri.UriSchemeHttps
+        }.Uri.ToString();
         client = new CosmosClient(endpoint, CosmosDbBuilder.DefaultAccountKey, new CosmosClientOptions
         {
             ConnectionMode = ConnectionMode.Gateway,
@@ -92,7 +95,11 @@ public sealed partial class CosmosIntegrationTests
         var id = Guid.NewGuid().ToString("N");
         await using var firstContext = NewContext();
         var firstRepository = new EfDeviceLoginRepository(firstContext);
-        firstContext.Users.Add(new AccountUser { Id = id, Email = "User@Example.com" });
+        firstContext.Users.Add(new AccountUser
+        {
+            Id = id,
+            Email = "User@Example.com"
+        });
         await firstContext.SaveChangesAsync();
         Assert.That((await firstRepository.FindUserByEmailAsync("user@example.com", default))?.Id, Is.EqualTo(id));
         var session = new DeviceLoginSession
@@ -139,9 +146,27 @@ public sealed partial class CosmosIntegrationTests
         var expiry = DateTimeOffset.UtcNow.AddHours(2);
         await using var context = NewContext();
         var repository = new EfDeviceLoginRepository(context);
-        await repository.EnsureTokenAsync(new LoginToken { Id = id, UserId = "user-a", ExpiresAt = expiry, TimeToLiveSeconds = 100 }, default);
-        await repository.EnsureTokenAsync(new LoginToken { Id = id, UserId = "user-a", ExpiresAt = expiry.AddHours(1), TimeToLiveSeconds = 200 }, default);
-        await repository.EnsureTokenAsync(new LoginToken { Id = id, UserId = "user-b", ExpiresAt = expiry, TimeToLiveSeconds = 100 }, default);
+        await repository.EnsureTokenAsync(new LoginToken
+        {
+            Id = id,
+            UserId = "user-a",
+            ExpiresAt = expiry,
+            TimeToLiveSeconds = 100
+        }, default);
+        await repository.EnsureTokenAsync(new LoginToken
+        {
+            Id = id,
+            UserId = "user-a",
+            ExpiresAt = expiry.AddHours(1),
+            TimeToLiveSeconds = 200
+        }, default);
+        await repository.EnsureTokenAsync(new LoginToken
+        {
+            Id = id,
+            UserId = "user-b",
+            ExpiresAt = expiry,
+            TimeToLiveSeconds = 100
+        }, default);
         var tokens = client!.GetContainer(databaseName, "Tokens");
         using var first = await tokens.ReadItemStreamAsync(id, new PartitionKey("user-a"));
         using var second = await tokens.ReadItemStreamAsync(id, new PartitionKey("user-b"));

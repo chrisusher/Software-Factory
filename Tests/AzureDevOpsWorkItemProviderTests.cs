@@ -117,16 +117,32 @@ public class AzureDevOpsWorkItemProviderTests
             var body = request.RequestUri!.AbsolutePath.EndsWith("/comments", StringComparison.Ordinal)
                 ? JsonContent.Create(new
                 {
-                    comments = new[] { new { text = pending }, new { text = committed } },
+                    comments = new[]
+                    {
+                        new
+                        {
+                            text = pending
+                        },
+                        new
+                        {
+                            text = committed
+                        }
+                    },
                     continuationToken = (string?)null
                 })
                 : JsonContent.Create(new
                 {
                     rev = 5,
-                    fields = new Dictionary<string, object> { ["System.Tags"] = "triage; ai-factory:implementer" }
+                    fields = new Dictionary<string, object>
+                    {
+                        ["System.Tags"] = "triage; ai-factory:implementer"
+                    }
                 });
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = body
+            });
         }
     }
 
@@ -142,7 +158,14 @@ public class AzureDevOpsWorkItemProviderTests
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new { rev = 5, fields = new Dictionary<string, object> { ["System.Tags"] = "ai-factory:implementer" } })
+                    Content = JsonContent.Create(new
+                    {
+                        rev = 5,
+                        fields = new Dictionary<string, object>
+                        {
+                            ["System.Tags"] = "ai-factory:implementer"
+                        }
+                    })
                 });
             }
 
@@ -150,23 +173,41 @@ public class AzureDevOpsWorkItemProviderTests
             var body = Requests == 1
                 ? JsonContent.Create(new
                 {
-                    comments = new[] { new { text = "unrelated" } },
+                    comments = new[]
+                    {
+                        new
+                        {
+                            text = "unrelated"
+                        }
+                    },
                     continuationToken = "next"
                 })
                 : JsonContent.Create(new
                 {
-                    comments = new[] { new { text = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(saved) } },
+                    comments = new[]
+                    {
+                        new
+                        {
+                            text = System.Text.Encodings.Web.HtmlEncoder.Default.Encode(saved)
+                        }
+                    },
                     continuationToken = (string?)null
                 });
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = body });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = body
+            });
         }
     }
 
     [Test]
     public void FailedStateWriteDoesNotChangeTag()
     {
-        var handler = new HandoffHandler { FailComment = true };
+        var handler = new HandoffHandler
+        {
+            FailComment = true
+        };
         using var provider = new AzureDevOpsWorkItemProvider("org", "project", "pat", handler);
         var state = new AgentHandoff("implementer", "instructions", "none", new InvestigationWorkItem("title", "description"), ["planner", "implementer"]);
         Assert.ThrowsAsync<HttpRequestException>(async () => await provider.WriteHandoffAsync(42, state, default));
@@ -198,7 +239,17 @@ public class AzureDevOpsWorkItemProviderTests
 
             if (request.Method == HttpMethod.Get)
             {
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { rev = 7, fields = new Dictionary<string, string> { ["System.Tags"] = "ai-factory" } }) };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        rev = 7,
+                        fields = new Dictionary<string, string>
+                        {
+                            ["System.Tags"] = "ai-factory"
+                        }
+                    })
+                };
             }
 
             return new HttpResponseMessage(HttpStatusCode.OK);
@@ -225,7 +276,11 @@ public class AzureDevOpsWorkItemProviderTests
 
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = JsonContent.Create(new { rev = 7, fields })
+                    Content = JsonContent.Create(new
+                    {
+                        rev = 7,
+                        fields
+                    })
                 };
             }
 

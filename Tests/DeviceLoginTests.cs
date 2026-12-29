@@ -250,7 +250,13 @@ public sealed class DeviceLoginTests
                     new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken))!;
                 Code = session.UserCode;
 
-                return new HttpResponseMessage(response.StatusCode) { Content = JsonContent.Create(session with { PollIntervalSeconds = 1 }) };
+                return new HttpResponseMessage(response.StatusCode)
+                {
+                    Content = JsonContent.Create(session with
+                    {
+                        PollIntervalSeconds = 1
+                    })
+                };
             }
 
             if (request.RequestUri.AbsolutePath == "/api/device-login/poll")
@@ -263,7 +269,10 @@ public sealed class DeviceLoginTests
                 using var buffer = new MemoryStream();
                 await response.Body.CopyToAsync(buffer, cancellationToken);
 
-                return new HttpResponseMessage(response.StatusCode) { Content = new ByteArrayContent(buffer.ToArray()) };
+                return new HttpResponseMessage(response.StatusCode)
+                {
+                    Content = new ByteArrayContent(buffer.ToArray())
+                };
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -320,7 +329,11 @@ public sealed class DeviceLoginTests
 
         public Task<AccountUser?> FindUserByEmailAsync(string email, CancellationToken cancellationToken) =>
             Task.FromResult<AccountUser?>(email.Equals("user@example.com", StringComparison.OrdinalIgnoreCase)
-                ? new AccountUser { Id = "user-1", Email = "user@example.com" } : null);
+                ? new AccountUser
+                {
+                    Id = "user-1",
+                    Email = "user@example.com"
+                } : null);
 
         public Task<bool> CreateSessionAsync(DeviceLoginSession session, CancellationToken cancellationToken)
         {

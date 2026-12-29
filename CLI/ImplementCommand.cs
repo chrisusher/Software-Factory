@@ -10,17 +10,50 @@ internal static class ImplementCommand
 {
     internal static Command Create()
     {
-        var organization = new Option<string>("--organization") { Required = true };
-        var project = new Option<string>("--project") { Required = true };
-        var itemId = new Option<int>("--work-item-id") { Required = true };
-        var repository = new Option<string>("--repository") { Required = true };
-        var targetBranch = new Option<string>("--target-branch") { Required = true };
-        var source = new Option<string>("--source-directory") { Required = true };
-        var commit = new Option<string>("--source-commit") { Required = true };
-        var patch = new Option<string>("--patch-output") { Required = true };
-        var verify = new Option<string>("--verification-command") { Required = true };
-        var agent = new Option<string>("--agent") { Description = "Starting agent (default: planner)." };
-        var handoffRevision = new Option<int>("--handoff-revision") { Description = "Work item revision that triggered this handoff." };
+        var organization = new Option<string>("--organization")
+        {
+            Required = true
+        };
+        var project = new Option<string>("--project")
+        {
+            Required = true
+        };
+        var itemId = new Option<int>("--work-item-id")
+        {
+            Required = true
+        };
+        var repository = new Option<string>("--repository")
+        {
+            Required = true
+        };
+        var targetBranch = new Option<string>("--target-branch")
+        {
+            Required = true
+        };
+        var source = new Option<string>("--source-directory")
+        {
+            Required = true
+        };
+        var commit = new Option<string>("--source-commit")
+        {
+            Required = true
+        };
+        var patch = new Option<string>("--patch-output")
+        {
+            Required = true
+        };
+        var verify = new Option<string>("--verification-command")
+        {
+            Required = true
+        };
+        var agent = new Option<string>("--agent")
+        {
+            Description = "Starting agent (default: planner)."
+        };
+        var handoffRevision = new Option<int>("--handoff-revision")
+        {
+            Description = "Work item revision that triggered this handoff."
+        };
         var command = new Command("implement", "Run implementation agents, verify changes, and publish a draft pull request")
         {
             organization, project, itemId, repository, targetBranch, source, commit, patch, verify, agent, handoffRevision

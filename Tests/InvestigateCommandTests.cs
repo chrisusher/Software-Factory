@@ -11,7 +11,11 @@ public class InvestigateCommandTests
     [Test]
     public void CodexExecUsesTerraWithHighReasoning()
     {
-        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition { WorkspaceAccessMode = "read-only", AllowedHandoffTargets = ["implementer"] }, "org", "project", 42);
+        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition
+        {
+            WorkspaceAccessMode = "read-only",
+            AllowedHandoffTargets = ["implementer"]
+        }, "org", "project", 42);
         Assert.That(args, Does.Contain("read-only"));
         Assert.That(args, Does.Contain("mcp_servers.ado_handoff.command=\"/tmp/aifactory-handoff\""));
         Assert.That(args, Does.Contain("/tmp/aifactory-response-schema.json"));
@@ -21,7 +25,10 @@ public class InvestigateCommandTests
     [Test]
     public void CodexExecOmitsHandoffToolWhenNoTargetsRemain()
     {
-        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition { WorkspaceAccessMode = "workspace-write" }, "org", "project", 42);
+        var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition
+        {
+            WorkspaceAccessMode = "workspace-write"
+        }, "org", "project", 42);
         Assert.That(args, Does.Contain("workspace-write"));
         Assert.That(args, Has.None.Contains("mcp_servers.ado_handoff"));
     }

@@ -32,7 +32,11 @@ internal static class AgentOrchestrator
             throw new InvalidOperationException("AIFACTORY_API_URL must be an absolute HTTPS URL (HTTP is allowed for localhost).");
         }
 
-        using var client = new HttpClient { BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(30) };
+        using var client = new HttpClient
+        {
+            BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/"),
+            Timeout = TimeSpan.FromSeconds(30)
+        };
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/agents");
         request.Headers.Add("x-functions-key", key);
         using var response = await client.SendAsync(request, cancellationToken);

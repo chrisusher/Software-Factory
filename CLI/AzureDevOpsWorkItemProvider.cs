@@ -113,8 +113,18 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
             using var request = new HttpRequestMessage(HttpMethod.Patch, $"_apis/wit/workitems/{id}?api-version=7.1");
             request.Content = JsonContent.Create(new object[]
             {
-                new { op = "test", path = "/rev", value = revision },
-                new { op = currentTags is null ? "add" : "replace", path = "/fields/System.Tags", value = string.Join("; ", tags) }
+                new
+                {
+                    op = "test",
+                    path = "/rev",
+                    value = revision
+                },
+                new
+                {
+                    op = currentTags is null ? "add" : "replace",
+                    path = "/fields/System.Tags",
+                    value = string.Join("; ", tags)
+                }
             });
             request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
             using var response = await _client.SendAsync(request, cancellationToken);

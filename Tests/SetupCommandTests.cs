@@ -26,7 +26,10 @@ public class SetupCommandTests
     public async Task UpdatePipelineYamlAsync_ManagedYamlChanged_CommitsToSelectedBranchAndRepository()
     {
         var handler = new GitHandler("# Managed by AI Factory\nold");
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://dev.azure.com/org/") };
+        using var client = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://dev.azure.com/org/")
+        };
         const string yaml = "# Managed by AI Factory\nnew";
 
         await SetupCommand.UpdatePipelineYamlAsync(client, "project/_apis/git/repositories/repo-id", "feature/test", "refs/heads/feature/test", "old-commit", "/.aifactory/investigate.yml", yaml, CancellationToken.None);
@@ -52,7 +55,10 @@ public class SetupCommandTests
     {
         const string yaml = "# Managed by AI Factory\ncontent";
         var handler = new GitHandler(yaml.Replace("\n", "\r\n"));
-        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://dev.azure.com/org/") };
+        using var client = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://dev.azure.com/org/")
+        };
 
         await SetupCommand.UpdatePipelineYamlAsync(client, "project/_apis/git/repositories/repo-id", "main", "refs/heads/main", "old-commit", "/.aifactory/investigate.yml", yaml, CancellationToken.None);
 
@@ -80,13 +86,19 @@ public class SetupCommandTests
             {
                 ReadUri = request.RequestUri!.AbsoluteUri;
 
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(current) };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(current)
+                };
             }
 
             PushUri = request.RequestUri!.AbsoluteUri;
             PushBody = await request.Content!.ReadAsStringAsync(cancellationToken);
 
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") };
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{}")
+            };
         }
     }
 }

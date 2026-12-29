@@ -195,8 +195,26 @@ internal sealed class AzureDevOpsPullRequestPublisher : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Patch, $"_apis/wit/workitems/{workItemId}?api-version=7.1");
         request.Content = JsonContent.Create(new object[]
         {
-            new { op = "test", path = "/rev", value = revision },
-            new { op = "add", path = "/relations/-", value = new { rel = "ArtifactLink", url = relationUrl, attributes = new { name = "Pull Request" } } }
+            new
+            {
+                op = "test",
+                path = "/rev",
+                value = revision
+            },
+            new
+            {
+                op = "add",
+                path = "/relations/-",
+                value = new
+                {
+                    rel = "ArtifactLink",
+                    url = relationUrl,
+                    attributes = new
+                    {
+                        name = "Pull Request"
+                    }
+                }
+            }
         });
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
         using var response = await _client.SendAsync(request, cancellationToken);
@@ -219,7 +237,13 @@ internal sealed class AzureDevOpsPullRequestPublisher : IDisposable
 
     private static async Task<string> RunGitAsync(string workingDirectory, string[] arguments, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo("git") { WorkingDirectory = workingDirectory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var start = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         start.Environment["GIT_CONFIG_GLOBAL"] = "/dev/null";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";

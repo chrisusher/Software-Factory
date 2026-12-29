@@ -49,7 +49,11 @@ public class DatabaseContext : DbContext
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");
         token.HasNoDiscriminator();
-        token.HasKey(x => new { x.Id, x.UserId });
+        token.HasKey(x => new
+        {
+            x.Id,
+            x.UserId
+        });
         token.HasPartitionKey(x => x.UserId);
         token.HasDefaultTimeToLive(14_400);
         token.Property(x => x.Id).ToJsonProperty("id");
@@ -71,7 +75,11 @@ public class DatabaseContext : DbContext
         var claim = modelBuilder.Entity<WorkItemClaim>();
         claim.ToContainer("WorkItemClaims");
         claim.HasNoDiscriminator();
-        claim.HasKey(x => new { x.Id, x.ProviderId });
+        claim.HasKey(x => new
+        {
+            x.Id,
+            x.ProviderId
+        });
         claim.HasPartitionKey(x => x.ProviderId);
         claim.Property(x => x.ProviderId).ToJsonProperty("providerId");
 

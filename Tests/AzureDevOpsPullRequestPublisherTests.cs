@@ -99,7 +99,10 @@ public class AzureDevOpsPullRequestPublisherTests
     public async Task PreservesPushedBranchAndRecoversWhenPullRequestCreationFails()
     {
         using var fixture = new GitFixture();
-        var handler = new AdoHandler(fixture.BareRepository) { FailFirstPullRequestCreate = true };
+        var handler = new AdoHandler(fixture.BareRepository)
+        {
+            FailFirstPullRequestCreate = true
+        };
         using var publisher = new AzureDevOpsPullRequestPublisher("org", "project", "repo", "pat", handler);
 
         var error = Assert.ThrowsAsync<InvalidOperationException>(async () => await publisher.PublishAsync(42, "main", fixture.BaseCommit, fixture.Patch, default));
@@ -191,7 +194,13 @@ public class AzureDevOpsPullRequestPublisherTests
                 return Json(new
                 {
                     value = PullRequestCreates > 0 && !(FailFirstPullRequestCreate && PullRequestCreates == 1)
-                        ? new[] { new { pullRequestId = 73 } }
+                        ? new[]
+                        {
+                            new
+                            {
+                                pullRequestId = 73
+                            }
+                        }
                         : Array.Empty<object>()
                 });
             }
@@ -245,7 +254,10 @@ public class AzureDevOpsPullRequestPublisherTests
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         }
 
-        private static HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK) { Content = JsonContent.Create(value) };
+        private static HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(value)
+        };
     }
 
     private sealed class GitFixture : IDisposable
@@ -307,7 +319,13 @@ public class AzureDevOpsPullRequestPublisherTests
 
         private static string Git(string directory, string[] arguments)
         {
-            var start = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            var start = new System.Diagnostics.ProcessStartInfo("git")
+            {
+                WorkingDirectory = directory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false
+            };
 
             foreach (var argument in arguments)
             {

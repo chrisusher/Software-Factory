@@ -34,8 +34,14 @@ public sealed partial class AgentRegistryFunctions
         return result.Status switch
         {
             AgentCreationStatus.Created => await RespondAsync(request, HttpStatusCode.Created, definition, cancellationToken),
-            AgentCreationStatus.Invalid => await RespondAsync(request, HttpStatusCode.BadRequest, new { error = result.Error }, cancellationToken),
-            AgentCreationStatus.Duplicate => await RespondAsync(request, HttpStatusCode.Conflict, new { error = result.Error }, cancellationToken),
+            AgentCreationStatus.Invalid => await RespondAsync(request, HttpStatusCode.BadRequest, new
+            {
+                error = result.Error
+            }, cancellationToken),
+            AgentCreationStatus.Duplicate => await RespondAsync(request, HttpStatusCode.Conflict, new
+            {
+                error = result.Error
+            }, cancellationToken),
             _ => throw new InvalidOperationException($"Unexpected agent creation status '{result.Status}'.")
         };
     }
