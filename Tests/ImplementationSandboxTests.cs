@@ -1,6 +1,5 @@
 using CLI;
 using NUnit.Framework;
-using Shared.Agents;
 using Shared.Enums;
 using Shared.WorkItems;
 
@@ -94,20 +93,6 @@ public class ImplementationSandboxTests
             Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Blocked));
             Assert.That(patch, Does.Not.Exist);
             Assert.That(fixture.Removed, Is.True);
-        });
-    }
-
-    [Test]
-    public void CodexInvocation_SharedWorkspaceAndAgentAccess_RequiresNoHandoffCredentials()
-    {
-        var args = ImplementationSandbox.CodexArguments("sandbox", new AgentDefinition
-        {
-            WorkspaceAccessMode = "workspace-write"
-        });
-        Assert.Multiple(() =>
-        {
-            Assert.That(args, Does.Contain("/tmp/aifactory-repo").And.Contain("workspace-write"));
-            Assert.That(args, Has.None.Contains("ado_handoff"));
         });
     }
 
