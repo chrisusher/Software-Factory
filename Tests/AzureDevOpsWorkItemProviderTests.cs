@@ -65,13 +65,51 @@ public class AzureDevOpsWorkItemProviderTests
         using var comment = JsonDocument.Parse(handler.Comment!);
         var text = comment.RootElement.GetProperty("text").GetString()!;
         Assert.That(text, Does.Contain("Implement the feature").And.Contain("No deployment"));
-        var parsed = AgentHandoffTicket.Parse(text)!;
+        Assert.That(text, Does.Not.Contain("AI_FACTORY_HANDOFF_STATE"));
+        var parsed = AgentHandoffTicket.Parse(text, state.Original)!;
         Assert.Multiple(() =>
         {
             Assert.That(parsed.Target, Is.EqualTo("implementer"));
             Assert.That(parsed.Instructions, Is.EqualTo("Implement the feature"));
             Assert.That(parsed.OutOfScope, Is.EqualTo("No deployment"));
             Assert.That(parsed.Visited, Is.EqualTo(new[] { "planner", "implementer" }));
+        });
+    }
+
+    [Test]
+    public void HandoffComment_UsesReadableStateWithoutInternalMarker()
+    {
+        var state = new AgentHandoff("implementer", "Implement <feature>", "No deployment", new InvestigationWorkItem("title", "description"), ["planner", "implementer"]);
+
+        var text = AgentHandoffTicket.Format(state);
+        var parsed = AgentHandoffTicket.Parse(text, state.Original);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text, Does.StartWith("AI Factory handoff to implementer\n\nInstructions:\nImplement <feature>"));
+            Assert.That(text, Does.Contain("Agent path: planner -> implementer"));
+            Assert.That(text, Does.Not.Contain("AI_FACTORY_HANDOFF_STATE"));
+            Assert.That(parsed!.Target, Is.EqualTo(state.Target));
+            Assert.That(parsed.Instructions, Is.EqualTo(state.Instructions));
+            Assert.That(parsed.OutOfScope, Is.EqualTo(state.OutOfScope));
+            Assert.That(parsed.Visited, Is.EqualTo(state.Visited));
+        });
+    }
+
+    [Test]
+    public void Parse_LegacyEncodedHandoffComment_RestoresState()
+    {
+        var state = new AgentHandoff("implementer", "Implement it", "Do not deploy", new InvestigationWorkItem("title", "description"), ["planner", "implementer"]);
+        var encoded = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(state));
+
+        var parsed = AgentHandoffTicket.Parse($"AI Factory handoff to implementer<br><br>AI_FACTORY_HANDOFF_STATE:{encoded}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(parsed!.Target, Is.EqualTo(state.Target));
+            Assert.That(parsed.Instructions, Is.EqualTo(state.Instructions));
+            Assert.That(parsed.OutOfScope, Is.EqualTo(state.OutOfScope));
+            Assert.That(parsed.Visited, Is.EqualTo(state.Visited));
         });
     }
 
@@ -135,7 +173,9 @@ public class AzureDevOpsWorkItemProviderTests
                     rev = 5,
                     fields = new Dictionary<string, object>
                     {
-                        ["System.Tags"] = "triage; ai-factory:implementer"
+                        ["System.Tags"] = "triage; ai-factory:implementer",
+                        ["System.Title"] = "title",
+                        ["System.Description"] = "description"
                     }
                 });
 
@@ -163,7 +203,9 @@ public class AzureDevOpsWorkItemProviderTests
                         rev = 5,
                         fields = new Dictionary<string, object>
                         {
-                            ["System.Tags"] = "ai-factory:implementer"
+                            ["System.Tags"] = "ai-factory:implementer",
+                            ["System.Title"] = "title",
+                            ["System.Description"] = "description"
                         }
                     })
                 });
