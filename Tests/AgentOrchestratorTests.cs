@@ -85,9 +85,31 @@ public class AgentOrchestratorTests
                 });
 
                 return Task.FromResult("{\"status\":\"handoff\",\"message\":\"next\",\"target\":\"implementer\",\"instructions\":\"Implement the change\",\"outOfScope\":\"Do not deploy\"}");
-            }, (_, _) => Task.FromResult(true), default);
+            }, (_, _) => Task.FromResult(true), default, AgentWorkflow.Implementation);
         Assert.That(second.Status, Is.EqualTo(AgentResultStatus.Handoff));
         Assert.That(calls, Is.EqualTo(new[] { "planner", "reviewer" }));
+    }
+
+    [Test]
+    public async Task Run_InvestigationCompletionPrompt_DescribesWorkItemResultAndTemporaryWorkspace()
+    {
+        string? capturedPrompt = null;
+        var result = await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
+            (_, _, prompt, _) =>
+            {
+                capturedPrompt = prompt;
+
+                return Task.FromResult("{\"status\":\"completed\",\"message\":\"Findings\",\"target\":null,\"instructions\":null,\"outOfScope\":null}");
+            }, (_, _) => Task.FromResult(true), default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(AgentResultStatus.Completed));
+            Assert.That(capturedPrompt, Does.Contain("runner will save the result on the work item and remove this sandbox"));
+            Assert.That(capturedPrompt, Does.Contain("workspace edits are temporary and will not be published"));
+            Assert.That(capturedPrompt, Does.Not.Contain("configured verification command"));
+            Assert.That(capturedPrompt, Does.Not.Contain("draft Azure DevOps pull request"));
+        });
     }
 
     [TestCase("not json")]
