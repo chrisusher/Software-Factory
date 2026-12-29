@@ -33,21 +33,20 @@ internal static class InvestigateCommand
         var branch = new Option<string>("--branch") { Required = true };
         var startAgent = new Option<string>("--agent") { Description = "Starting agent (default: planner)." };
         var handoffRevision = new Option<int>("--handoff-revision") { Description = "Work item revision that triggered this handoff." };
-        var patchOutput = new Option<string?>("--patch-output") { Description = "Write the completed agent's binary Git patch and source commit for runner publication." };
         var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox")
         {
             organization,
             project,
-            itemId, repository, branch, startAgent, handoffRevision, patchOutput
+            itemId, repository, branch, startAgent, handoffRevision
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(itemId),
-            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", result.GetValue(handoffRevision), result.GetValue(patchOutput), cancellationToken));
+            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", result.GetValue(handoffRevision), cancellationToken));
 
         return command;
     }
 
-    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, int handoffRevision, string? patchOutput, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, int handoffRevision, CancellationToken cancellationToken)
     {
         if (handoffRevision < 0 || itemId <= 0 || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(branch) || string.IsNullOrWhiteSpace(startAgent))
         {
@@ -106,6 +105,7 @@ internal static class InvestigateCommand
             var auth = Convert.ToBase64String(Encoding.UTF8.GetBytes($":{pat}"));
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
                 "read -r auth; git -c http.extraheader=\"AUTHORIZATION: basic $auth\" clone --branch \"$1\" -- \"$2\" /tmp/aifactory-repo", "sh", branch, repoUrl], auth + "\n", cancellationToken, displayOutput: false);
+            var sourceCommit = (await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "rev-parse", "HEAD"], null, cancellationToken, displayOutput: false)).Trim();
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, cancellationToken, displayOutput: false);
 
             var executablePath = GetSandboxExecutablePath();
@@ -148,15 +148,12 @@ internal static class InvestigateCommand
                 return 1;
             }
 
-            if (!string.IsNullOrWhiteSpace(patchOutput))
-            {
-                var baseCommit = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "rev-parse", "HEAD"], null, cancellationToken, displayOutput: false);
-                var patch = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "diff", "--binary", "HEAD"], null, cancellationToken, displayOutput: false);
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(patchOutput))!);
-                await File.WriteAllTextAsync(patchOutput, JsonSerializer.Serialize(new PatchHandoff(baseCommit.Trim(), patch)), cancellationToken);
-            }
-
-            await provider.AddCommentAsync(itemId, $"AI Factory investigation completed: {result.Message}", cancellationToken);
+            await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "add", "-N", "--", "."], null, cancellationToken, displayOutput: false);
+            var patch = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "diff", "--binary", sourceCommit], null, cancellationToken, displayOutput: false);
+            using var publisher = new AzureDevOpsPullRequestPublisher(organization, project, repository, pat);
+            var publication = await publisher.PublishAsync(itemId, branch, sourceCommit, patch, cancellationToken);
+            var action = publication.Reused ? "reused" : "published";
+            await provider.AddCommentAsync(itemId, $"AI Factory investigation completed: {result.Message}\n\nDraft pull request {action}: {publication.Url}", cancellationToken);
             await provider.SetStatusAsync(itemId, InvestigationStatus.Completed, cancellationToken);
 
             return 0;
@@ -189,7 +186,7 @@ internal static class InvestigateCommand
             try
             {
                 using var failureTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-                await provider.AddCommentAsync(itemId, "AI Factory investigation failed. See the pipeline run for details.", failureTimeout.Token);
+                await provider.AddCommentAsync(itemId, $"AI Factory investigation failed. {ex.Message}", failureTimeout.Token);
                 await provider.SetStatusAsync(itemId, InvestigationStatus.Failed, failureTimeout.Token);
             }
             catch (Exception reportError) when (reportError is HttpRequestException or IOException or InvalidOperationException or OperationCanceledException)
@@ -217,8 +214,6 @@ internal static class InvestigateCommand
             Console.WriteLine($"Docker sandbox finished: name={sandbox}, id={sandboxId ?? "unavailable"}");
         }
     }
-
-    private sealed record PatchHandoff(string BaseCommit, string Patch);
 
     internal static string GetSandboxExecutablePath()
     {

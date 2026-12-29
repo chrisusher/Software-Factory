@@ -89,6 +89,7 @@ internal static class AgentOrchestrator
             "or handoff with the receiving agent ID and a summary in message. To hand off, call the handoff_work_item tool with the target, " +
             "clear instructions, and explicit outOfScope (use 'None' when appropriate). The tool writes state to the ticket then updates its tag, " +
             "which starts the recipient in a new pipeline and a completely isolated sandbox. Do not rely on files from this sandbox being available. " +
+            "For a completed result, summarize the changes and list verification checks you ran with their outcomes; state which checks you did not run. " +
             $"Allowed targets for this run: {string.Join(", ", eligibleTargets)}. If none are listed, complete or report a blocker.\n" +
             "Original work item (JSON): " + JsonSerializer.Serialize(original) + "\n" +
             "Accepted handoff (JSON): " + JsonSerializer.Serialize(handoff is null ? null : new

@@ -52,7 +52,7 @@ public class AgentOrchestratorTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(context.Visited, Is.EqualTo(new[] { "planner", "reviewer" }));
-                    Assert.That(prompt, Does.Contain("Original requirement").And.Contain("Review acceptance criteria").And.Contain("Do not implement"));
+                    Assert.That(prompt, Does.Contain("Original requirement").And.Contain("Review acceptance criteria").And.Contain("Do not implement").And.Contain("verification checks you ran"));
                     Assert.That(agent.AllowedHandoffTargets, Is.EqualTo(new[] { "implementer" }));
                 });
 
