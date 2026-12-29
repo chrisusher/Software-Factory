@@ -33,7 +33,7 @@ Run the same commands without `--verify-no-changes` to apply available fixes.
 
 ## Tests
 
-The ordinary NUnit suite runs without Docker. For the opt-in Cosmos DB emulator tests, see [Cosmos integration tests](Docs/cosmos-integration-tests.md).
+The NUnit suite runs the Cosmos DB emulator integration tests by default and requires Docker. To skip them when Docker is unavailable, set `AIFACTORY_RUN_COSMOS_TESTS=0`. See [Cosmos integration tests](Docs/cosmos-integration-tests.md).
 
 ## CLI
 
