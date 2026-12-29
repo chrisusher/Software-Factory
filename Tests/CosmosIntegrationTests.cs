@@ -26,9 +26,9 @@ public sealed partial class CosmosIntegrationTests
     [OneTimeSetUp]
     public async Task StartEmulator()
     {
-        if (Environment.GetEnvironmentVariable("AIFACTORY_RUN_COSMOS_TESTS") != "1")
+        if (Environment.GetEnvironmentVariable("AIFACTORY_RUN_COSMOS_TESTS") == "0")
         {
-            Assert.Ignore("Set AIFACTORY_RUN_COSMOS_TESTS=1 to run the Docker-backed Cosmos integration tests.");
+            Assert.Ignore("AIFACTORY_RUN_COSMOS_TESTS=0 disables the Docker-backed Cosmos integration tests.");
         }
 
         var image = Environment.GetEnvironmentVariable("AIFACTORY_COSMOS_IMAGE")
