@@ -37,7 +37,7 @@ internal static class ImplementationOrchestrator
         {
             if (!agents.TryGetValue(current, out var agent))
             {
-                throw new InvalidOperationException($"Unknown agent '{current}'.");
+                throw new InvalidOperationException($"Unknown starting agent '{current}'. Registered IDs: {string.Join(", ", agents.Keys.Order(StringComparer.Ordinal))}.");
             }
 
             if (visited.Contains(current, StringComparer.Ordinal))
@@ -52,7 +52,8 @@ internal static class ImplementationOrchestrator
                 "completed or blocked with a message and null target, or handoff with an allowed target and a detailed implementation brief in message, " +
                 "including acceptance criteria and out-of-scope work. The next agent runs in the same workspace. " +
                 "For a completed result, summarize the changes and list verification checks you ran with their outcomes; state which checks you did not run. " +
-                $"Allowed targets: {string.Join(", ", targets)}.\n" +
+                "Allowed handoff target IDs are exactly this JSON array: " + JsonSerializer.Serialize(targets) + ". For a handoff, use one of those exact IDs as target. " +
+                "Never use a work item ID, project ID, line number, branch, or other value as the target. Use a null target when completed or blocked.\n" +
                 "Original work item (JSON): " + JsonSerializer.Serialize(item) + "\n" +
                 "Accepted handoff brief (JSON): " + JsonSerializer.Serialize(brief);
             var result = AgentOrchestrator.Parse(await runSession(agent, prompt, cancellationToken));
@@ -69,7 +70,7 @@ internal static class ImplementationOrchestrator
 
             if (!agents.ContainsKey(result.Target!))
             {
-                throw new InvalidOperationException($"Unknown agent '{result.Target}'.");
+                throw new InvalidOperationException($"Agent '{agent.Id}' selected unknown handoff target '{result.Target}'. Registered IDs: {string.Join(", ", agents.Keys.Order(StringComparer.Ordinal))}.");
             }
 
             if (visited.Contains(result.Target!, StringComparer.Ordinal))
