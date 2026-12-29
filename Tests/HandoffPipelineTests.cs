@@ -154,7 +154,9 @@ public class HandoffPipelineTests
                         rev = 8,
                         fields = new Dictionary<string, string>
                         {
-                            ["System.Tags"] = Tags
+                            ["System.Tags"] = Tags,
+                            ["System.Title"] = "title",
+                            ["System.Description"] = "original requirement"
                         }
                     })
                 };
