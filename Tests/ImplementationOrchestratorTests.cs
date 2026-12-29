@@ -17,7 +17,7 @@ public class ImplementationOrchestratorTests
     };
 
     [Test]
-    public async Task HandoffsStartFreshSessionsWithOriginalItemAndBrief()
+    public async Task Handoff_OriginalItemAndBrief_StartsFreshRecipientSession()
     {
         var calls = new List<string>();
         var result = await ImplementationOrchestrator.RunAsync([Agent("planner", "implementer"), Agent("implementer")], "planner",
@@ -39,7 +39,7 @@ public class ImplementationOrchestratorTests
     [TestCase("missing")]
     [TestCase("other")]
     [TestCase("planner")]
-    public void InvalidTargetsAreRejected(string target)
+    public void Handoff_UnknownOrDisallowedTarget_Throws(string target)
     {
         Assert.ThrowsAsync<InvalidOperationException>(async () => await ImplementationOrchestrator.RunAsync(
             [Agent("planner", "planner"), Agent("other")], "planner", new InvestigationWorkItem("title", "requirement"),
