@@ -3,6 +3,7 @@ using Shared.WorkItems;
 using NUnit.Framework;
 using Shared.Agents;
 using Shared.Enums;
+using System.Text.Json;
 
 namespace Tests;
 
@@ -25,6 +26,27 @@ public class AgentOrchestratorTests
             (_, _, _, _) => Task.FromResult($"{{\"status\":\"{wireStatus}\",\"message\":\"details\",\"target\":null}}"),
             (_, _) => Task.FromResult(true), default);
         Assert.That(result, Is.EqualTo(new AgentResult(status, "details", null)));
+    }
+
+    [Test]
+    public void CreateResponseSchema_RestrictsTargetsToRegisteredAgentIds()
+    {
+        using var schema = JsonDocument.Parse(AgentOrchestrator.CreateResponseSchema(["planner", "implementer", "implementer"]));
+        var target = schema.RootElement.GetProperty("properties").GetProperty("target");
+        var choices = target.GetProperty("anyOf").EnumerateArray().ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(choices[0].GetProperty("enum").EnumerateArray().Select(value => value.GetString()), Is.EqualTo(new[] { "implementer", "planner" }));
+            Assert.That(choices[1].GetProperty("type").GetString(), Is.EqualTo("null"));
+        });
+    }
+
+    [Test]
+    public void CreateResponseSchema_WithoutRegisteredTargets_AllowsOnlyNullTarget()
+    {
+        using var schema = JsonDocument.Parse(AgentOrchestrator.CreateResponseSchema([]));
+        Assert.That(schema.RootElement.GetProperty("properties").GetProperty("target").GetProperty("type").GetString(), Is.EqualTo("null"));
     }
 
     [Test]
