@@ -24,6 +24,7 @@ public class AzureDevOpsPullRequestPublisherTests
             Assert.That(handler.WorkItemLinked, Is.True);
             Assert.That(handler.WorkItemRelation, Does.Contain("vstfs:///Git/PullRequestId/project-id%2Frepository-id%2F73"));
             Assert.That(handler.PullRequestCreates, Is.EqualTo(1));
+            Assert.That(result.Url, Is.EqualTo("https://dev.azure.com/org/project/_git/repo/pullrequest/73"));
         });
         Assert.That(fixture.ReadRemoteFileAsync("ai-factory/work-item-42", "change.txt"), Is.EqualTo("published\n"));
     }
@@ -190,7 +191,7 @@ public class AzureDevOpsPullRequestPublisherTests
                 return Json(new
                 {
                     value = PullRequestCreates > 0 && !(FailFirstPullRequestCreate && PullRequestCreates == 1)
-                        ? new[] { new { pullRequestId = 73, _links = new { web = new { href = "https://dev.azure.com/org/project/_git/repo/pullrequest/73" } } } }
+                        ? new[] { new { pullRequestId = 73 } }
                         : Array.Empty<object>()
                 });
             }
@@ -208,14 +209,7 @@ public class AzureDevOpsPullRequestPublisherTests
 
                 return Json(new
                 {
-                    pullRequestId = 73,
-                    _links = new
-                    {
-                        web = new
-                        {
-                            href = "https://dev.azure.com/org/project/_git/repo/pullrequest/73"
-                        }
-                    }
+                    pullRequestId = 73
                 });
             }
 

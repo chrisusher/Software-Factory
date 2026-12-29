@@ -203,7 +203,19 @@ internal sealed class AzureDevOpsPullRequestPublisher : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    private static PullRequestInfo ParsePullRequest(JsonElement element) => new(element.GetProperty("pullRequestId").GetInt32(), element.GetProperty("_links").GetProperty("web").GetProperty("href").GetString()!);
+    private PullRequestInfo ParsePullRequest(JsonElement element)
+    {
+        var id = element.GetProperty("pullRequestId").GetInt32();
+        var links = element.TryGetProperty("_links", out var referenceLinks) &&
+            referenceLinks.TryGetProperty("web", out var webLink) && webLink.TryGetProperty("href", out var href)
+            ? href.GetString()
+            : null;
+        var url = string.IsNullOrWhiteSpace(links)
+            ? $"https://dev.azure.com/{Uri.EscapeDataString(_organization)}/{_projectPath}/_git/{Uri.EscapeDataString(_repository)}/pullrequest/{id}"
+            : links;
+
+        return new(id, url);
+    }
 
     private static async Task<string> RunGitAsync(string workingDirectory, string[] arguments, CancellationToken cancellationToken)
     {
