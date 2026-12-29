@@ -1,0 +1,47 @@
+using CLI;
+using NUnit.Framework;
+using Shared.Agents;
+using Shared.WorkItems;
+
+namespace Tests;
+
+public class ImplementationOrchestratorTests
+{
+    private static AgentDefinition Agent(string id, params string[] targets) => new()
+    {
+        Id = id,
+        Instructions = "Perform your task",
+        WorkspaceAccessMode = AgentDefinition.ReadOnly,
+        AllowedHandoffTargets = targets
+    };
+
+    [Test]
+    public async Task HandoffsStartFreshSessionsWithOriginalItemAndBrief()
+    {
+        var calls = new List<string>();
+        var result = await ImplementationOrchestrator.RunAsync([Agent("planner", "implementer"), Agent("implementer")], "planner",
+            new InvestigationWorkItem("title", "original requirement"), (agent, prompt, _) =>
+            {
+                calls.Add(agent.Id);
+                Assert.That(prompt, Does.Contain("original requirement"));
+
+                if (agent.Id == "planner")
+                    return Task.FromResult("{\"status\":\"handoff\",\"message\":\"acceptance brief\",\"target\":\"implementer\"}");
+                Assert.That(prompt, Does.Contain("acceptance brief"));
+
+                return Task.FromResult("{\"status\":\"completed\",\"message\":\"done\",\"target\":null}");
+            }, default);
+        Assert.That(result.Status, Is.EqualTo("completed"));
+        Assert.That(calls, Is.EqualTo(new[] { "planner", "implementer" }));
+    }
+
+    [TestCase("missing")]
+    [TestCase("other")]
+    [TestCase("planner")]
+    public void InvalidTargetsAreRejected(string target)
+    {
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await ImplementationOrchestrator.RunAsync(
+            [Agent("planner", "planner"), Agent("other")], "planner", new InvestigationWorkItem("title", "requirement"),
+            (_, _, _) => Task.FromResult($"{{\"status\":\"handoff\",\"message\":\"brief\",\"target\":\"{target}\"}}"), default));
+    }
+}

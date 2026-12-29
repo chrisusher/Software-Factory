@@ -32,7 +32,8 @@ internal static class LoginCommand
             login,
             AgentsCommand.Create(handler),
             SetupCommand.CreateCommand(),
-            InvestigateCommand.Create()
+            InvestigateCommand.Create(),
+            ImplementCommand.Create()
         };
     }
 

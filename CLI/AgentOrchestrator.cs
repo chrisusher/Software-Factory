@@ -131,7 +131,7 @@ internal static class AgentOrchestrator
         return result;
     }
 
-    private static AgentResult Parse(string json)
+    internal static AgentResult Parse(string json)
     {
         try
         {
