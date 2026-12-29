@@ -19,7 +19,7 @@ public class AgentOrchestratorTests
 
     [TestCase(AgentResultStatus.Completed, "completed")]
     [TestCase(AgentResultStatus.Blocked, "blocked")]
-    public async Task DirectCompletionAndBlockerReturnTheirMessages(AgentResultStatus status, string wireStatus)
+    public async Task Run_CompletedOrBlockedAgent_ReturnsMessage(AgentResultStatus status, string wireStatus)
     {
         var result = await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
             (_, _, _, _) => Task.FromResult($"{{\"status\":\"{wireStatus}\",\"message\":\"details\",\"target\":null}}"),
@@ -28,7 +28,7 @@ public class AgentOrchestratorTests
     }
 
     [Test]
-    public async Task HandoffEndsCurrentRunAndRecipientGetsSavedContextInSeparateRun()
+    public async Task Handoff_SavedContextToRecipient_StartsSeparateRun()
     {
         var agents = new[] { Agent("planner", "reviewer"), Agent("reviewer", "implementer"), Agent("implementer") };
         var calls = new List<string>();
@@ -66,7 +66,7 @@ public class AgentOrchestratorTests
     [TestCase("not json")]
     [TestCase("{\"status\":\"completed\",\"message\":\"done\",\"target\":\"other\"}")]
     [TestCase("{\"status\":\"handoff\",\"message\":\"\",\"target\":\"other\"}")]
-    public void MalformedResponsesAreRejected(string response)
+    public void Parse_MalformedAgentResponse_Throws(string response)
     {
         Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, null,
             (_, _, _, _) => Task.FromResult(response), (_, _) => Task.FromResult(true), default));
@@ -75,7 +75,7 @@ public class AgentOrchestratorTests
     [TestCase("missing", "Unknown agent")]
     [TestCase("other", "cannot hand off")]
     [TestCase("planner", "already visited")]
-    public void InvalidTargetsAndLoopsAreRejected(string target, string error)
+    public void Handoff_UnknownDisallowedOrRepeatedTarget_Throws(string target, string error)
     {
         var agents = new[] { Agent("planner", "planner"), Agent("other") };
         var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(agents, "planner", Item, null,
@@ -84,7 +84,7 @@ public class AgentOrchestratorTests
     }
 
     [Test]
-    public void HandoffRequiresSavedStateAndTag()
+    public void Handoff_MissingSavedStateOrTag_Throws()
     {
         var exception = Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync(
             [Agent("planner", "implementer"), Agent("implementer")], "planner", Item, null,
@@ -94,7 +94,7 @@ public class AgentOrchestratorTests
     }
 
     [Test]
-    public void FifthHandoffIsRejectedAndToolHasNoTargets()
+    public void Handoff_FifthTransfer_RejectsAndOmitsTargets()
     {
         var agents = Enumerable.Range(0, 6).Select(i => Agent($"a{i}", $"a{i + 1}")).ToArray();
         var saved = new AgentHandoff("a4", "brief", "none", Item, ["a0", "a1", "a2", "a3", "a4"]);
@@ -109,7 +109,7 @@ public class AgentOrchestratorTests
     }
 
     [Test]
-    public void RepeatedAgentInSavedStateIsRejected()
+    public void Run_RepeatedAgentInSavedState_Throws()
     {
         var saved = new AgentHandoff("planner", "brief", "none", Item, ["planner", "reviewer", "planner"]);
         Assert.ThrowsAsync<InvalidOperationException>(async () => await AgentOrchestrator.RunAsync([Agent("planner")], "planner", Item, saved,
