@@ -29,7 +29,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public async Task CorrectCodeCreatesFourHourTokenAndOnlyTheDeviceCanRetrieveIt()
+    public async Task Approve_CorrectCode_CreatesFourHourTokenForDevice()
     {
         var session = (await service.StartAsync("USER@example.com"))!;
         Assert.That(session.UserCode, Does.Match("^[0-9]{8}$"));
@@ -58,7 +58,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public async Task InvalidOrExpiredCodesCannotApprove()
+    public async Task Approve_InvalidOrExpiredCode_RejectsRequest()
     {
         var session = (await service.StartAsync("user@example.com"))!;
         Assert.That(await service.ApproveAsync("123"), Is.False);
@@ -70,7 +70,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public void CosmosDocumentsUseExpectedJsonNamesAndOmitEtag()
+    public void Serialize_DeviceLoginDocuments_UsesExpectedJsonNamesWithoutEtag()
     {
         var token = new LoginToken
         {
@@ -104,7 +104,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public async Task UnknownAccountDoesNotCreateSession()
+    public async Task Start_UnknownAccount_DoesNotCreateSession()
     {
         Assert.That(await service.StartAsync("missing@example.com"), Is.Null);
         Assert.That(store.Sessions, Is.Empty);
@@ -112,7 +112,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public async Task PollRepairsTokenWriteAfterApprovalFailure()
+    public async Task Poll_ApprovalTokenWriteFailure_RepairsToken()
     {
         var session = (await service.StartAsync("user@example.com"))!;
         store.FailNextTokenWrite = true;
@@ -126,7 +126,7 @@ public sealed class DeviceLoginTests
     }
 
     [Test]
-    public async Task SimultaneousApprovalsHaveOnlyOneWinner()
+    public async Task Approve_SimultaneousRequests_AllowsSingleWinner()
     {
         var session = (await service.StartAsync("user@example.com"))!;
         var first = await store.FindSessionAsync(DeviceLoginSecrets.HashSecret(session.UserCode), default);
@@ -140,7 +140,7 @@ public sealed class DeviceLoginTests
     [TestCase(false)]
     [TestCase(true)]
     [NonParallelizable]
-    public async Task CliDisplaysCodeAndStoresApprovedCredential(bool useDefaults)
+    public async Task Login_InteractiveOrDefaultOptions_DisplaysCodeAndStoresCredential(bool useDefaults)
     {
         clock.Now = DateTimeOffset.UtcNow;
         var directory = Path.Combine(Path.GetTempPath(), "aifactory-test-" + Guid.NewGuid().ToString("N"));
@@ -199,7 +199,7 @@ public sealed class DeviceLoginTests
 
     [Test]
     [NonParallelizable]
-    public async Task InteractiveTerminalShowsHelpAndExits()
+    public async Task LoginInteractive_HelpOption_DisplaysHelpAndExits()
     {
         var previousIn = Console.In;
         var previousOut = Console.Out;
