@@ -15,9 +15,9 @@ public class InvestigateCommandTests
         {
             WorkspaceAccessMode = "read-only",
             AllowedHandoffTargets = ["implementer"]
-        }, "org", "project", 42);
+        });
         Assert.That(args, Does.Contain("read-only"));
-        Assert.That(args, Does.Contain("mcp_servers.ado_handoff.command=\"/tmp/aifactory-handoff\""));
+        Assert.That(args, Has.None.Contains("mcp_servers.ado_handoff"));
         Assert.That(args, Does.Contain("/tmp/aifactory-response-schema.json"));
         Assert.That(args, Does.Contain("gpt-6.1-terra"));
     }
@@ -28,7 +28,7 @@ public class InvestigateCommandTests
         var args = InvestigateCommand.CodexExecArguments("sandbox-123", new AgentDefinition
         {
             WorkspaceAccessMode = "workspace-write"
-        }, "org", "project", 42);
+        });
         Assert.That(args, Does.Contain("workspace-write"));
         Assert.That(args, Has.None.Contains("mcp_servers.ado_handoff"));
     }
@@ -115,13 +115,6 @@ public class InvestigateCommandTests
     }
 
     [Test]
-    public void InvestigationRequiresSingleFileCli()
-    {
-        var error = Assert.Throws<InvalidOperationException>(() => InvestigateCommand.GetSandboxExecutablePath());
-        Assert.That(error!.Message, Does.Contain("self-contained single-file"));
-    }
-
-    [Test]
     public async Task SandboxUploadStreamsBinaryWithoutTextConversion()
     {
         if (OperatingSystem.IsWindows())
@@ -157,6 +150,7 @@ public class InvestigateCommandTests
     {
         public Task<AgentHandoff?> GetHandoffAsync(int id, CancellationToken cancellationToken) => Task.FromResult<AgentHandoff?>(state);
         public Task<bool> HasAgentTagAsync(int id, string agent, CancellationToken cancellationToken) => Task.FromResult(tagMatches && agent == state.Target);
+        public Task WriteHandoffAsync(int id, AgentHandoff handoff, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<InvestigationWorkItem> GetAsync(int id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task AddCommentAsync(int id, string text, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task SetStatusAsync(int id, Shared.Enums.InvestigationStatus status, CancellationToken cancellationToken) => throw new NotSupportedException();
