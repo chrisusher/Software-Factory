@@ -14,12 +14,31 @@ internal static class AgentsCommand
     public static Command Create(HttpMessageHandler? handler)
     {
         var id = new Argument<string>("id");
-        var description = new Option<string>("--description") { Required = true };
-        var instructions = new Option<string>("--instructions-file") { Required = true };
-        var access = new Option<string>("--access") { Required = true };
+        var description = new Option<string>("--description")
+        {
+            Required = true
+        };
+        var instructions = new Option<string>("--instructions-file")
+        {
+            Required = true
+        };
+        var access = new Option<string>("--access")
+        {
+            Required = true
+        };
         access.AcceptOnlyFromAmong(AgentDefinition.ReadOnly, AgentDefinition.WorkspaceWrite);
-        var handoff = new Option<string[]>("--handoff-to") { Description = "Allowed handoff target; repeat for multiple targets." };
-        var create = new Command("create", "Create an agent from an instructions file") { id, description, instructions, access, handoff };
+        var handoff = new Option<string[]>("--handoff-to")
+        {
+            Description = "Allowed handoff target; repeat for multiple targets."
+        };
+        var create = new Command("create", "Create an agent from an instructions file")
+        {
+            id,
+            description,
+            instructions,
+            access,
+            handoff
+        };
         create.SetAction(async (result, cancellationToken) => await CreateAsync(
             result.GetValue(id)!, result.GetValue(description)!, result.GetValue(instructions)!,
             result.GetValue(access)!, result.GetValue(handoff) ?? [], handler, cancellationToken));

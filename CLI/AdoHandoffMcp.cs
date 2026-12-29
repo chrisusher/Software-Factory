@@ -84,8 +84,54 @@ internal static class AdoHandoffMcp
                 var method = root.GetProperty("method").GetString();
                 object result = method switch
                 {
-                    "initialize" => new { protocolVersion = "2024-11-05", capabilities = new { tools = new { } }, serverInfo = new { name = "ado-handoff", version = "1.0" } },
-                    "tools/list" => new { tools = new[] { new { name = "handoff_work_item", description = "Write the handoff instructions and scope to the work item, then set its current-agent tag to start a new pipeline.", inputSchema = new { type = "object", properties = new { target = new { type = "string", @enum = allowed }, instructions = new { type = "string" }, outOfScope = new { type = "string" } }, required = new[] { "target", "instructions", "outOfScope" }, additionalProperties = false } } } },
+                    "initialize" => new
+                    {
+                        protocolVersion = "2024-11-05",
+                        capabilities = new
+                        {
+                            tools = new
+                            {
+                            }
+                        },
+                        serverInfo = new
+                        {
+                            name = "ado-handoff",
+                            version = "1.0"
+                        }
+                    },
+                    "tools/list" => new
+                    {
+                        tools = new[]
+                        {
+                            new
+                            {
+                                name = "handoff_work_item",
+                                description = "Write the handoff instructions and scope to the work item, then set its current-agent tag to start a new pipeline.",
+                                inputSchema = new
+                                {
+                                    type = "object",
+                                    properties = new
+                                    {
+                                        target = new
+                                        {
+                                            type = "string",
+                                            @enum = allowed
+                                        },
+                                        instructions = new
+                                        {
+                                            type = "string"
+                                        },
+                                        outOfScope = new
+                                        {
+                                            type = "string"
+                                        }
+                                    },
+                                    required = new[] { "target", "instructions", "outOfScope" },
+                                    additionalProperties = false
+                                }
+                            }
+                        }
+                    },
                     "tools/call" => await CallToolAsync(root, itemId, allowed, context, async (id, handoff, token) =>
                     {
                         if (transferred)
@@ -148,14 +194,28 @@ internal static class AdoHandoffMcp
 
             return new
             {
-                content = new[] { new { type = "text", text = $"Handoff to {target} committed. Return a handoff response immediately." } }
+                content = new[]
+                {
+                    new
+                    {
+                        type = "text",
+                        text = $"Handoff to {target} committed. Return a handoff response immediately."
+                    }
+                }
             };
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidOperationException or KeyNotFoundException)
         {
             return new
             {
-                content = new[] { new { type = "text", text = ex.Message } },
+                content = new[]
+                {
+                    new
+                    {
+                        type = "text",
+                        text = ex.Message
+                    }
+                },
                 isError = true
             };
         }

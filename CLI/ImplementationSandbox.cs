@@ -111,7 +111,12 @@ internal static class ImplementationSandbox
 
             try
             {
-                var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+                var options = new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None
+                };
 
                 if (!OperatingSystem.IsWindows())
                 {

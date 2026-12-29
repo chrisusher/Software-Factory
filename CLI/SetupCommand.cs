@@ -248,34 +248,34 @@ internal static class SetupCommand
             {
                 refUpdates = new[]
                 {
-                new
-                {
-                    name = refName,
-                    oldObjectId = oldObjectId
-                }
+                    new
+                    {
+                        name = refName,
+                        oldObjectId = oldObjectId
+                    }
                 },
                 commits = new[]
                 {
-                new
-                {
-                    comment = "Configure AI Factory investigation pipeline",
-                    changes = new[]
+                    new
                     {
-                        new
+                        comment = "Configure AI Factory investigation pipeline",
+                        changes = new[]
                         {
-                        changeType = current is null ? "add" : "edit",
-                        item = new
-                        {
-                            path = yamlPath
-                        },
-                        newContent = new
-                        {
-                            content = yaml,
-                            contentType = "rawtext"
-                        }
+                            new
+                            {
+                                changeType = current is null ? "add" : "edit",
+                                item = new
+                                {
+                                    path = yamlPath
+                                },
+                                newContent = new
+                                {
+                                    content = yaml,
+                                    contentType = "rawtext"
+                                }
+                            }
                         }
                     }
-                }
                 }
             };
             await SendJsonAsync(client, HttpMethod.Post, $"{repoPath}/pushes?api-version=7.1", push, cancellationToken);

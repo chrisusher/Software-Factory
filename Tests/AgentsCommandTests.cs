@@ -164,7 +164,10 @@ public class AgentsCommandTests
             Key = request.Headers.GetValues("x-functions-key").Single();
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
 
-            return new HttpResponseMessage(status) { Content = new StringContent(response) };
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(response)
+            };
         }
     }
 }

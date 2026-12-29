@@ -31,7 +31,11 @@ public sealed partial class CosmosIntegrationTests
     {
         await using (var seed = NewContext())
         {
-            seed.Users.Add(new AccountUser { Id = "cli-user", Email = "cli@example.com" });
+            seed.Users.Add(new AccountUser
+            {
+                Id = "cli-user",
+                Email = "cli@example.com"
+            });
             await seed.SaveChangesAsync();
         }
         var directory = Path.Combine(Path.GetTempPath(), "aifactory-cosmos-login-" + Guid.NewGuid().ToString("N"));
@@ -77,7 +81,11 @@ public sealed partial class CosmosIntegrationTests
         var clock = new MutableClock();
         await using (var seed = NewContext())
         {
-            seed.Users.Add(new AccountUser { Id = "user-1", Email = "User@example.com" });
+            seed.Users.Add(new AccountUser
+            {
+                Id = "user-1",
+                Email = "User@example.com"
+            });
             await seed.SaveChangesAsync();
         }
 
@@ -135,7 +143,15 @@ public sealed partial class CosmosIntegrationTests
     {
         var clock = new MutableClock();
         await using var context = NewContext();
-        context.Users.AddRange(new AccountUser { Id = "one", Email = "a@example.com" }, new AccountUser { Id = "two", Email = "A@example.com" });
+        context.Users.AddRange(new AccountUser
+        {
+            Id = "one",
+            Email = "a@example.com"
+        }, new AccountUser
+        {
+            Id = "two",
+            Email = "A@example.com"
+        });
         await context.SaveChangesAsync();
         var service = new DeviceLoginService(new EfDeviceLoginRepository(context), clock);
         Assert.That(await service.StartAsync("missing@example.com"), Is.Null);
@@ -155,7 +171,11 @@ public sealed partial class CosmosIntegrationTests
         var clock = new MutableClock();
         await using (var context = NewContext())
         {
-            context.Users.Add(new AccountUser { Id = "user", Email = "user@example.com" });
+            context.Users.Add(new AccountUser
+            {
+                Id = "user",
+                Email = "user@example.com"
+            });
             await context.SaveChangesAsync();
         }
         await using var startContext = NewContext();
@@ -176,7 +196,11 @@ public sealed partial class CosmosIntegrationTests
     {
         var clock = new MutableClock();
         await using var context = NewContext();
-        context.Users.Add(new AccountUser { Id = "user", Email = "user@example.com" });
+        context.Users.Add(new AccountUser
+        {
+            Id = "user",
+            Email = "user@example.com"
+        });
         await context.SaveChangesAsync();
         var underlying = new EfDeviceLoginRepository(context);
         var service = new DeviceLoginService(new FailOneTokenWrite(underlying), clock);
@@ -274,7 +298,10 @@ public sealed partial class CosmosIntegrationTests
     [Test]
     public async Task Webhook_QueueFailure_PreservesClaimAndDoesNotRetry()
     {
-        var handler = new PipelineHandler { Status = HttpStatusCode.ServiceUnavailable };
+        var handler = new PipelineHandler
+        {
+            Status = HttpStatusCode.ServiceUnavailable
+        };
         var configuration = WebhookConfiguration();
         using var payload = WebhookPayload("", "ai-factory", 10);
         await using (var context = NewContext())
@@ -357,7 +384,14 @@ public sealed partial class CosmosIntegrationTests
         {
             workItemId = 123,
             rev = revision,
-            fields = new Dictionary<string, object> { ["System.Tags"] = new { oldValue = oldTags, newValue = newTags } }
+            fields = new Dictionary<string, object>
+            {
+                ["System.Tags"] = new
+                {
+                    oldValue = oldTags,
+                    newValue = newTags
+                }
+            }
         }
     }));
 
@@ -483,7 +517,13 @@ public sealed partial class CosmosIntegrationTests
                 var start = ReadResponse<StartDeviceLoginResponse>(response);
                 UserCode = start.UserCode;
 
-                return new HttpResponseMessage(response.StatusCode) { Content = JsonContent.Create(start with { PollIntervalSeconds = 1 }) };
+                return new HttpResponseMessage(response.StatusCode)
+                {
+                    Content = JsonContent.Create(start with
+                    {
+                        PollIntervalSeconds = 1
+                    })
+                };
             }
 
             if (request.RequestUri.AbsolutePath == "/api/device-login/poll")
@@ -495,7 +535,10 @@ public sealed partial class CosmosIntegrationTests
                 using var buffer = new MemoryStream();
                 await response.Body.CopyToAsync(buffer, cancellationToken);
 
-                return new HttpResponseMessage(response.StatusCode) { Content = new ByteArrayContent(buffer.ToArray()) };
+                return new HttpResponseMessage(response.StatusCode)
+                {
+                    Content = new ByteArrayContent(buffer.ToArray())
+                };
             }
 
             return new HttpResponseMessage(HttpStatusCode.NotFound);

@@ -44,7 +44,14 @@ public class WorkItemTriggerServiceTests
             resource = new
             {
                 workItemId = 42,
-                fields = new Dictionary<string, object> { ["System.Tags"] = new { oldValue = oldTags, newValue = newTags } }
+                fields = new Dictionary<string, object>
+                {
+                    ["System.Tags"] = new
+                    {
+                        oldValue = oldTags,
+                        newValue = newTags
+                    }
+                }
             }
         }));
         Assert.That(AzureDevOpsWorkItemProvider.TryGetAddedTag(payload.RootElement, "project", "ai-factory", out _), Is.EqualTo(expected));
@@ -79,7 +86,14 @@ public class WorkItemTriggerServiceTests
             {
                 workItemId = 42,
                 rev = 17,
-                fields = new Dictionary<string, object> { ["System.Tags"] = new { oldValue = oldTags, newValue = newTags } }
+                fields = new Dictionary<string, object>
+                {
+                    ["System.Tags"] = new
+                    {
+                        oldValue = oldTags,
+                        newValue = newTags
+                    }
+                }
             }
         }));
         var actual = AzureDevOpsWorkItemProvider.TryGetTrigger(payload.RootElement, "p", "ai-factory", out _, out var agent, out var revision);

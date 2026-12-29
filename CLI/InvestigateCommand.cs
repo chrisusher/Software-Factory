@@ -29,10 +29,22 @@ internal static class InvestigateCommand
         {
             Required = true
         };
-        var repository = new Option<string>("--repository") { Required = true };
-        var branch = new Option<string>("--branch") { Required = true };
-        var startAgent = new Option<string>("--agent") { Description = "Starting agent (default: planner)." };
-        var handoffRevision = new Option<int>("--handoff-revision") { Description = "Work item revision that triggered this handoff." };
+        var repository = new Option<string>("--repository")
+        {
+            Required = true
+        };
+        var branch = new Option<string>("--branch")
+        {
+            Required = true
+        };
+        var startAgent = new Option<string>("--agent")
+        {
+            Description = "Starting agent (default: planner)."
+        };
+        var handoffRevision = new Option<int>("--handoff-revision")
+        {
+            Description = "Work item revision that triggered this handoff."
+        };
         var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox")
         {
             organization,

@@ -70,7 +70,14 @@ public class HandoffPipelineTests
             {
                 workItemId = 42,
                 rev = 9,
-                fields = new Dictionary<string, object> { ["System.Tags"] = new { oldValue = "ai-factory", newValue = ado.Tags } }
+                fields = new Dictionary<string, object>
+                {
+                    ["System.Tags"] = new
+                    {
+                        oldValue = "ai-factory",
+                        newValue = ado.Tags
+                    }
+                }
             }
         }));
         Assert.That(await trigger.HandleAsync(payload.RootElement, default), Is.True);
@@ -110,14 +117,36 @@ public class HandoffPipelineTests
 
             if (request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/comments", StringComparison.Ordinal))
             {
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { comments = new[] { new { text = _comment } } }) };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        comments = new[]
+                        {
+                            new
+                            {
+                                text = _comment
+                            }
+                        }
+                    })
+                };
             }
 
             if (request.Method == HttpMethod.Get)
             {
                 Operations.Add("read");
 
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { rev = 8, fields = new Dictionary<string, string> { ["System.Tags"] = Tags } }) };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new
+                    {
+                        rev = 8,
+                        fields = new Dictionary<string, string>
+                        {
+                            ["System.Tags"] = Tags
+                        }
+                    })
+                };
             }
             Operations.Add("tag");
             using var patch = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));

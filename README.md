@@ -22,11 +22,12 @@ The AppHost uses Aspire 17.0.0; the Blazor and Foundry hosting integrations are 
 
 ## C# formatting
 
-C# files use CRLF in the working tree (Git stores normalized LF). The solution includes the `AT0001` return and `AT0002` control-statement analyzers and their code fixes. After restoring packages, check formatting without changing files:
+C# files use CRLF in the working tree (Git stores normalized LF). The solution includes code fixes for `AT0001` return spacing, `AT0002` control-statement spacing, and `AT0003` object initializer layout. Initializer braces and members use separate, indented lines, including nested anonymous types. After restoring packages, build the code fixes in the default Debug configuration so `dotnet format` can load them, then check formatting without changing files:
 
 ```sh
+dotnet build Formatting.CodeFixes/AI-Factory.Formatting.CodeFixes.csproj --no-restore
 dotnet format whitespace AI-Factory.slnx --verify-no-changes --no-restore
-dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 --severity info --verify-no-changes --no-restore
+dotnet format analyzers AI-Factory.slnx --diagnostics AT0001 AT0002 AT0003 --severity info --verify-no-changes --no-restore
 ```
 
 Run the same commands without `--verify-no-changes` to apply available fixes.

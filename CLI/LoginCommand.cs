@@ -18,9 +18,18 @@ internal static class LoginCommand
 
     private static RootCommand CreateRootCommand(HttpMessageHandler? handler)
     {
-        var email = new Argument<string>("email") { Description = "Email address of an existing account." };
-        var apiUrl = new Option<string?>("--api-url") { Description = "API base URL (default: http://localhost:7071/; or set AIFACTORY_API_URL)." };
-        var webUrl = new Option<string?>("--web-url") { Description = "Web app base URL (default: http://localhost:5133/frontend/; or set AIFACTORY_WEB_URL)." };
+        var email = new Argument<string>("email")
+        {
+            Description = "Email address of an existing account."
+        };
+        var apiUrl = new Option<string?>("--api-url")
+        {
+            Description = "API base URL (default: http://localhost:7071/; or set AIFACTORY_API_URL)."
+        };
+        var webUrl = new Option<string?>("--web-url")
+        {
+            Description = "Web app base URL (default: http://localhost:5133/frontend/; or set AIFACTORY_WEB_URL)."
+        };
         var login = new Command("login", "Sign in using a device code") { email, apiUrl, webUrl };
         login.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(email)!,
@@ -161,7 +170,12 @@ internal static class LoginCommand
 
         try
         {
-            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None
+            };
 
             if (!OperatingSystem.IsWindows())
             {
