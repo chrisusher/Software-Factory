@@ -114,10 +114,28 @@ internal static class ImplementCommand
             await provider.AddCommentAsync(itemId, "AI Factory started implementing this work item.", cancellationToken);
             var agents = await AgentOrchestrator.LoadRegistryAsync(cancellationToken);
             await InvestigateCommand.RunProcessAsync("sbx", ["login", "--username", dockerId, "--password-stdin"], dockerPat + "\n", null, null, cancellationToken);
+            var baselineVisited = handoff?.Visited ?? [agent];
             var result = await ImplementationSandbox.RunAsync(source, commit, patch, verificationCommand,
-                (sandbox, token) => ImplementationOrchestrator.RunAsync(agents, agent, item,
-                    (definition, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx", ImplementationSandbox.CodexArguments(sandbox, definition), prompt, Console.Error, sessionToken), token, handoff),
+                async (sandbox, token) =>
+                {
+                    return await AgentOrchestrator.RunAsync(agents, agent, item, handoff,
+                        (definition, _, prompt, sessionToken) => InvestigateCommand.RunAgentProcessAsync("sbx",
+                            InvestigateCommand.CodexExecArguments(sandbox, definition), prompt, Console.Error, sessionToken),
+                        async (pendingHandoff, sessionToken) =>
+                        {
+                            await provider.WriteHandoffAsync(itemId, pendingHandoff, sessionToken);
+
+                            return true;
+                        }, token);
+                },
                 cancellationToken, responseSchema: AgentOrchestrator.CreateResponseSchema(agents.Select(definition => definition.Id)));
+
+            if (result.Status == AgentResultStatus.Handoff)
+            {
+                Console.WriteLine($"Handoff to {result.Target} recorded; the receiving agent will start in a separate pipeline and sandbox.");
+
+                return 0;
+            }
 
             if (result.Status == AgentResultStatus.Blocked)
             {
