@@ -11,9 +11,59 @@ internal sealed record AgentResult(AgentResultStatus Status, string Message, str
 internal static class AgentOrchestrator
 {
     internal const int MaxHandoffs = 4;
-    internal const string ResponseSchema = """
-        {"type":"object","properties":{"status":{"type":"string","enum":["completed","blocked","handoff"]},"message":{"type":"string"},"target":{"type":["string","null"]}},"required":["status","message","target"],"additionalProperties":false}
-        """;
+    internal static readonly string ResponseSchema = CreateResponseSchema();
+
+    internal static string CreateResponseSchema(IEnumerable<string>? targetIds = null)
+    {
+        var targets = targetIds?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        object targetSchema = targets switch
+        {
+            null => new Dictionary<string, object>
+            {
+                ["type"] = new[] { "string", "null" }
+            },
+            { Length: 0 } => new Dictionary<string, object>
+            {
+                ["type"] = "null"
+            },
+            _ => new Dictionary<string, object>
+            {
+                ["anyOf"] = new object[]
+                {
+                    new Dictionary<string, object>
+                    {
+                        ["type"] = "string",
+                        ["enum"] = targets
+                    },
+                    new Dictionary<string, object>
+                    {
+                        ["type"] = "null"
+                    }
+                }
+            }
+        };
+        var schema = new Dictionary<string, object>
+        {
+            ["type"] = "object",
+            ["properties"] = new Dictionary<string, object>
+            {
+                ["status"] = new
+                {
+                    type = "string",
+                    @enum = new[] { "completed", "blocked", "handoff" }
+                },
+                ["message"] = new
+                {
+                    type = "string"
+                },
+                ["target"] = targetSchema
+            },
+            ["required"] = new[] { "status", "message", "target" },
+            ["additionalProperties"] = false
+        };
+
+        return JsonSerializer.Serialize(schema);
+    }
 
     internal static async Task<AgentDefinition[]> LoadRegistryAsync(CancellationToken cancellationToken)
     {
