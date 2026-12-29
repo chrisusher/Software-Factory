@@ -1,10 +1,10 @@
 using System.CommandLine;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Shared.Enums;
 using Shared.Agents;
-using System.Text.Json;
 using Shared.Interfaces;
 using Shared.WorkItems;
 
@@ -119,25 +119,20 @@ internal static class InvestigateCommand
                 "read -r auth; git -c http.extraheader=\"AUTHORIZATION: basic $auth\" clone --branch \"$1\" -- \"$2\" /tmp/aifactory-repo", "sh", branch, repoUrl], auth + "\n", cancellationToken, displayOutput: false);
             await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "cat > /tmp/aifactory-response-schema.json"], AgentOrchestrator.ResponseSchema, cancellationToken, displayOutput: false);
 
-            var executablePath = GetSandboxExecutablePath();
-            await using (var executable = File.OpenRead(executablePath))
-            {
-                await RunProcessAsync("sbx", ["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c",
-                    "umask 077; cat > /tmp/aifactory-handoff; chmod 700 /tmp/aifactory-handoff"],
-                    null, null, Console.Error, cancellationToken, executable);
-            }
-            await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-ado-pat"], pat, cancellationToken, displayOutput: false);
             baselineVisited = handoff?.Visited ?? [startAgent];
             var result = await AgentOrchestrator.RunAsync(agents, startAgent, item, handoff,
-                async (agent, context, prompt, token) =>
+                async (agent, _, prompt, token) =>
                 {
-                    await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "sh", "-c", "umask 077; cat > /tmp/aifactory-handoff-context.json"],
-                        JsonSerializer.Serialize(context), token, displayOutput: false);
                     sessionStarted = true;
 
-                    return await RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent, organization, project, itemId), prompt, Console.Error, token);
+                    return await RunAgentProcessAsync("sbx", CodexExecArguments(sandbox, agent), prompt, Console.Error, token);
                 },
-                (target, token) => IsHandoffCommittedAsync(provider, itemId, baselineVisited, target, token), cancellationToken);
+                async (pendingHandoff, token) =>
+                {
+                    await provider.WriteHandoffAsync(itemId, pendingHandoff, token);
+
+                    return true;
+                }, cancellationToken);
 
             if (result.Status != AgentResultStatus.Handoff && await IsHandoffCommittedAsync(provider, itemId, baselineVisited, null, cancellationToken))
             {
@@ -220,15 +215,6 @@ internal static class InvestigateCommand
         }
     }
 
-    internal static string GetSandboxExecutablePath()
-    {
-#if AIFACTORY_SINGLE_FILE
-        return Environment.ProcessPath ?? throw new InvalidOperationException("The CLI executable path is unavailable.");
-#else
-        throw new InvalidOperationException("Investigations require the self-contained single-file CLI produced by Scripts/Publish-Build.ps1.");
-#endif
-    }
-
     internal static async Task<bool> IsHandoffCommittedAsync(IWorkItemProvider provider, int itemId, string[] baselineVisited, string? target, CancellationToken cancellationToken)
     {
         var saved = await provider.GetHandoffAsync(itemId, cancellationToken);
@@ -244,21 +230,13 @@ internal static class InvestigateCommand
         return await provider.HasAgentTagAsync(itemId, saved.Target, cancellationToken);
     }
 
-    internal static string[] CodexExecArguments(string sandbox, AgentDefinition agent, string organization, string project, int itemId)
+    internal static string[] CodexExecArguments(string sandbox, AgentDefinition agent)
     {
         List<string> arguments =
         [
             "--cloud", "--no-input", "exec", "-i", sandbox, "codex", "exec",
             "--model", DefaultModel, "--effort", DefaultReasoningEffort, "--sandbox", agent.WorkspaceAccessMode, "-c", "approval_policy=\"never\""
         ];
-
-        if (agent.AllowedHandoffTargets.Length > 0)
-        {
-            arguments.AddRange([
-                "-c", "mcp_servers.ado_handoff.command=\"/tmp/aifactory-handoff\"",
-                "-c", "mcp_servers.ado_handoff.args=" + JsonSerializer.Serialize(new[] { "ado-handoff-mcp", organization, project, itemId.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonSerializer.Serialize(agent.AllowedHandoffTargets), "/tmp/aifactory-handoff-context.json" })
-            ]);
-        }
 
         arguments.AddRange(["-C", "/tmp/aifactory-repo", "--output-schema", "/tmp/aifactory-response-schema.json", "-"]);
 
