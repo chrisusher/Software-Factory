@@ -33,20 +33,21 @@ internal static class InvestigateCommand
         var branch = new Option<string>("--branch") { Required = true };
         var startAgent = new Option<string>("--agent") { Description = "Starting agent (default: planner)." };
         var handoffRevision = new Option<int>("--handoff-revision") { Description = "Work item revision that triggered this handoff." };
+        var patchOutput = new Option<string?>("--patch-output") { Description = "Write the completed agent's binary Git patch and source commit for runner publication." };
         var command = new Command("investigate", "Investigate an Azure DevOps work item in a Docker cloud sandbox")
         {
             organization,
             project,
-            itemId, repository, branch, startAgent, handoffRevision
+            itemId, repository, branch, startAgent, handoffRevision, patchOutput
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(itemId),
-            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", result.GetValue(handoffRevision), cancellationToken));
+            result.GetValue(repository)!, result.GetValue(branch)!, result.GetValue(startAgent) ?? "planner", result.GetValue(handoffRevision), result.GetValue(patchOutput), cancellationToken));
 
         return command;
     }
 
-    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, int handoffRevision, CancellationToken cancellationToken)
+    private static async Task<int> RunAsync(string organization, string project, int itemId, string repository, string branch, string startAgent, int handoffRevision, string? patchOutput, CancellationToken cancellationToken)
     {
         if (handoffRevision < 0 || itemId <= 0 || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(repository) || string.IsNullOrWhiteSpace(branch) || string.IsNullOrWhiteSpace(startAgent))
         {
@@ -146,6 +147,16 @@ internal static class InvestigateCommand
 
                 return 1;
             }
+
+            if (!string.IsNullOrWhiteSpace(patchOutput))
+            {
+                var baseCommit = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "rev-parse", "HEAD"], null, cancellationToken, displayOutput: false);
+                var patch = await RunProcessAsync(["--cloud", "--no-input", "exec", "-i", sandbox, "git", "-C", "/tmp/aifactory-repo", "diff", "--binary", "HEAD"], null, cancellationToken, displayOutput: false);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(patchOutput))!);
+                await File.WriteAllTextAsync(patchOutput, JsonSerializer.Serialize(new PatchHandoff(baseCommit.Trim(), patch)), cancellationToken);
+            }
+
+            await provider.AddCommentAsync(itemId, $"AI Factory investigation completed: {result.Message}", cancellationToken);
             await provider.SetStatusAsync(itemId, InvestigationStatus.Completed, cancellationToken);
 
             return 0;
@@ -206,6 +217,8 @@ internal static class InvestigateCommand
             Console.WriteLine($"Docker sandbox finished: name={sandbox}, id={sandboxId ?? "unavailable"}");
         }
     }
+
+    private sealed record PatchHandoff(string BaseCommit, string Patch);
 
     internal static string GetSandboxExecutablePath()
     {

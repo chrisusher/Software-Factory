@@ -43,7 +43,7 @@ steps:
       set -euo pipefail
       build_dir="$AI_FACTORY_BUILD_DIR"
       trap 'rm -rf "$build_dir"' EXIT
-      "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --branch "$ADO_BRANCH" --agent "$AGENT_ID" --handoff-revision "$HANDOFF_REVISION"
+      "$build_dir/aifactory" investigate --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --branch "$ADO_BRANCH" --agent "$AGENT_ID" --handoff-revision "$HANDOFF_REVISION" --patch-output "$AIFACTORY_PATCH_OUTPUT"
     displayName: Investigate work item
     env:
       ADO_ORGANIZATION: "__ORGANIZATION__"
@@ -55,6 +55,7 @@ steps:
       WORK_ITEM_ID: ${{ parameters.workItemId }}
       AGENT_ID: ${{ parameters.agentId }}
       HANDOFF_REVISION: ${{ parameters.handoffRevision }}
+      AIFACTORY_PATCH_OUTPUT: $(Agent.TempDirectory)/aifactory-patch.json
       ADO_PAT: $(ADO_PAT)
       DOCKER_ID: $(DOCKER_ID)
       DOCKER_PAT: $(DOCKER_PAT)
