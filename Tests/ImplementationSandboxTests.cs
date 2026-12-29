@@ -9,7 +9,7 @@ namespace Tests;
 public class ImplementationSandboxTests
 {
     [Test]
-    public async Task TransfersExactCommitAndExportsVerifiedChangesIncludingBinaryAndNewFiles()
+    public async Task Transfer_CommitAndVerifiedBinaryOrNewFileChanges_ExportsApplicablePatch()
     {
         using var fixture = await Fixture.CreateAsync();
         var patch = Path.Combine(fixture.Root, "changes.patch");
@@ -46,7 +46,7 @@ public class ImplementationSandboxTests
     }
 
     [Test]
-    public async Task TransfersSha256RepositorySnapshot()
+    public async Task Transfer_Sha256RepositorySnapshot_UsesMatchingObjectFormat()
     {
         using var fixture = await Fixture.CreateAsync("sha256");
         var patch = Path.Combine(fixture.Root, "changes.patch");
@@ -66,7 +66,7 @@ public class ImplementationSandboxTests
     [TestCase("export")]
     [TestCase("cancel")]
     [TestCase("cleanup")]
-    public async Task FailureOrCancellationRemovesSandboxAndTemporaryFilesWithoutPatch(string failure)
+    public async Task TransferFailureOrCancellation_AnyTransferVerificationOrCleanupFailure_RemovesTemporaryFilesWithoutPatch(string failure)
     {
         using var fixture = await Fixture.CreateAsync();
         fixture.Failure = failure;
@@ -83,7 +83,7 @@ public class ImplementationSandboxTests
     }
 
     [Test]
-    public async Task BlockedRunDoesNotVerifyOrExport()
+    public async Task Run_AgentBlocker_SkipsVerificationAndPatchExport()
     {
         using var fixture = await Fixture.CreateAsync();
         var patch = Path.Combine(fixture.Root, "changes.patch");
@@ -98,7 +98,7 @@ public class ImplementationSandboxTests
     }
 
     [Test]
-    public void CodexUsesSameWorkspaceAndAgentAccessWithoutHandoffCredentials()
+    public void CodexInvocation_SharedWorkspaceAndAgentAccess_RequiresNoHandoffCredentials()
     {
         var args = ImplementationSandbox.CodexArguments("sandbox", new AgentDefinition { WorkspaceAccessMode = "workspace-write" });
         Assert.Multiple(() =>
