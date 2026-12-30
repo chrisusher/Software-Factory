@@ -44,7 +44,7 @@ public sealed class DeviceLoginProvisioningTests
             Assert.That(organisations, Does.Contain("'Organisations'"));
             Assert.That(organisations, Does.Contain("'/id'"));
             Assert.That(projects, Does.Contain("'Projects'"));
-            Assert.That(projects, Does.Contain("'/id'"));
+            Assert.That(projects, Does.Contain("'/orgId'"));
         });
     }
 }

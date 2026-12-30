@@ -93,7 +93,7 @@ public sealed class ProjectFunctionsTests
     }
 
     [Test]
-    public void CosmosModel_Project_UsesProjectsContainerIdPartitionKeyAndOrganisationReference()
+    public void CosmosModel_Project_UsesOrganisationPartitionKeyAndOrganisationReference()
     {
         using var context = new DatabaseContext(new DbContextOptionsBuilder<DatabaseContext>()
             .UseCosmos("https://localhost:8081", Convert.ToBase64String(new byte[64]), "test").Options);
@@ -102,9 +102,9 @@ public sealed class ProjectFunctionsTests
         Assert.Multiple(() =>
         {
             Assert.That(entity.GetContainer(), Is.EqualTo("Projects"));
-            Assert.That(entity.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(Project.Id) }));
+            Assert.That(entity.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(Project.OrganisationId) }));
             Assert.That(entity.FindProperty(nameof(Project.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(entity.FindProperty(nameof(Project.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo(nameof(Project.OrganisationId)));
+            Assert.That(entity.FindProperty(nameof(Project.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo("orgId"));
             Assert.That(entity.FindProperty(nameof(Project.AzureDevOpsProjectName))!.GetJsonPropertyName(), Is.EqualTo(nameof(Project.AzureDevOpsProjectName)));
         });
     }

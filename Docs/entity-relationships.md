@@ -23,7 +23,7 @@ Organisation Functions and CLI to address an organisation.
 | `DeviceLoginSession` | `DeviceSessions` | `/id` | A session belongs to an account user and expires after ten minutes. |
 | `LoginToken` | `Tokens` | `/userId` | A token belongs to one account user. |
 | `AccountUser` | `Users` | `/id` | Belongs to one `Organisation` through `OrganisationId`; owns device login sessions and tokens. |
-| `Project` | `Projects` | `/id` | Belongs to one `Organisation` through `OrganisationId`. |
+| `Project` | `Projects` | `/orgId` | Belongs to one `Organisation` through `OrganisationId`. |
 | `WorkItemProvider` | `WorkItemProviders` | `/id` | Identifies a configured work item provider. |
 | `WorkItemClaim` | `WorkItemClaims` | `/providerId` | Associates a work item with a provider and claim. |
 
@@ -49,11 +49,12 @@ A `Project` represents an Azure DevOps project that belongs to one AI Factory
 organisation. `OrganisationId` references the `Id` of an existing `Organisation`.
 Cosmos DB does not enforce cross-container foreign keys, so the project registry
 checks the organisation on create and update. Projects are stored in their own
-`Projects` container, partitioned by `/id` for point reads and writes by their
-stable AI Factory identifier.
+`Projects` container, partitioned by `/orgId` so projects are colocated by their
+owning organisation. The owning organisation identifier is stored as `orgId` in
+Cosmos documents.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |
-| `Id` | Stable AI Factory identifier for the project | `id`; partition key |
-| `OrganisationId` | Identifier of the owning organisation | `OrganisationId` |
+| `Id` | Stable AI Factory identifier for the project | `id` |
+| `OrganisationId` | Identifier of the owning organisation | `orgId`; partition key |
 | `AzureDevOpsProjectName` | Project name in Azure DevOps | `AzureDevOpsProjectName` |
