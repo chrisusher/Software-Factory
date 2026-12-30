@@ -3,6 +3,7 @@ using Services.Authentication;
 using Services.WorkItems;
 using Shared.Agents;
 using Shared.Organisations;
+using Shared.Users;
 
 namespace Services.Database;
 
@@ -74,6 +75,7 @@ public class DatabaseContext : DbContext
         user.HasNoDiscriminator();
         user.HasKey(x => x.Id);
         user.HasPartitionKey(x => x.Id);
+        user.Property(x => x.Id).ToJsonProperty("id");
 
         var claim = modelBuilder.Entity<WorkItemClaim>();
         claim.ToContainer("WorkItemClaims");

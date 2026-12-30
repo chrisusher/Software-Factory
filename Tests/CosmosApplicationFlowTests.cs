@@ -1,3 +1,9 @@
+using Shared.Organisations;
+using Services.Users;
+using Services.Organisations;
+using Services.Database;
+using API.Functions.Users;
+using Shared.Users;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -26,6 +32,95 @@ namespace Tests;
 
 public sealed partial class CosmosIntegrationTests
 {
+    [Test]
+    public async Task UserFunctions_CrudPersistsUserAndOrganisationReference()
+    {
+        await using (var seed = NewContext())
+        {
+            seed.Organisations.Add(new Organisation
+            {
+                Id = "team",
+                AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = NewContext();
+        var registry = new AccountUserRegistry(new EfAccountUserRepository(context), new EfOrganisationRepository(context));
+        var create = new CreateUser(registry);
+        var list = new ListUsers(registry);
+        var get = new GetUser(registry);
+        var update = new UpdateUser(registry);
+        var delete = new DeleteUser(registry);
+        var initial = new AccountUser
+        {
+            Id = "user-1",
+            Email = "user@example.com",
+            OrganisationId = "team"
+        };
+
+        Assert.That((await create.Run(Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(ReadResponse<AccountUser[]>(await list.Run(Request(new object()), default)).Single().OrganisationId, Is.EqualTo("team"));
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).Email, Is.EqualTo("user@example.com"));
+
+        var changed = new AccountUser
+        {
+            Id = "user-1",
+            Email = "new@example.com",
+            OrganisationId = "team"
+        };
+        Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await delete.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task UserFunctions_DuplicateEmailsIgnoringCase_ReturnsConflictForCreateAndUpdate()
+    {
+        await using (var seed = NewContext())
+        {
+            seed.Organisations.Add(new Organisation
+            {
+                Id = "team",
+                AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+            });
+            seed.Users.AddRange(new AccountUser
+            {
+                Id = "first",
+                Email = "user@example.com",
+                OrganisationId = "team"
+            }, new AccountUser
+            {
+                Id = "second",
+                Email = "other@example.com",
+                OrganisationId = "team"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = NewContext();
+        var registry = new AccountUserRegistry(new EfAccountUserRepository(context), new EfOrganisationRepository(context));
+        var create = new CreateUser(registry);
+        var update = new UpdateUser(registry);
+
+        var duplicateCreate = await create.Run(Request(new AccountUser
+        {
+            Id = "third",
+            Email = "USER@example.com",
+            OrganisationId = "team"
+        }), default);
+        var duplicateUpdate = await update.Run(Request(new AccountUser
+        {
+            Id = "second",
+            Email = "USER@example.com",
+            OrganisationId = "team"
+        }), "second", default);
+
+        Assert.That(duplicateCreate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(duplicateUpdate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await registry.FindAsync("second", default))!.Email, Is.EqualTo("other@example.com"));
+    }
+
     [Test]
     public async Task CliLogin_FunctionsAndCosmosFlow_PersistsCredential()
     {
@@ -402,7 +497,9 @@ public sealed partial class CosmosIntegrationTests
         var request = new TestRequest(context.Object, JsonSerializer.SerializeToUtf8Bytes(body, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
         if (authorized)
+        {
             request.Headers.Add("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("webhook:secret")));
+        }
 
         return request;
     }
@@ -473,7 +570,9 @@ public sealed partial class CosmosIntegrationTests
             if (barrier)
             {
                 if (Interlocked.Increment(ref writes) == 2)
+                {
                     ready.TrySetResult();
+                }
                 await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
             }
         }

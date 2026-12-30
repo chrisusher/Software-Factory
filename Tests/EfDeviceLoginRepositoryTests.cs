@@ -1,3 +1,4 @@
+using Shared.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -30,6 +31,8 @@ public sealed class EfDeviceLoginRepositoryTests
         Assert.Multiple(() =>
         {
             Assert.That(user.GetContainer(), Is.EqualTo("Users"));
+            Assert.That(user.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(AccountUser.Id) }));
+            Assert.That(user.FindProperty(nameof(AccountUser.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo(nameof(AccountUser.OrganisationId)));
             Assert.That(user.FindProperty(nameof(AccountUser.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
             Assert.That(user.FindProperty(nameof(AccountUser.Email))!.GetJsonPropertyName(), Is.EqualTo("Email"));
             Assert.That(session.GetContainer(), Is.EqualTo("DeviceSessions"));

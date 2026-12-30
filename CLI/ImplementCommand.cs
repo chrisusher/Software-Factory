@@ -56,7 +56,17 @@ internal static class ImplementCommand
         };
         var command = new Command("implement", "Run implementation agents, verify changes, and publish a draft pull request")
         {
-            organization, project, itemId, repository, targetBranch, source, commit, patch, verify, agent, handoffRevision
+            organization,
+            project,
+            itemId,
+            repository,
+            targetBranch,
+            source,
+            commit,
+            patch,
+            verify,
+            agent,
+            handoffRevision
         };
         command.SetAction(async (parse, token) => await RunAsync(parse.GetValue(organization)!, parse.GetValue(project)!,
             parse.GetValue(itemId), parse.GetValue(repository)!, parse.GetValue(targetBranch)!, parse.GetValue(source)!,

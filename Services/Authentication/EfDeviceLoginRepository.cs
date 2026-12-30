@@ -1,3 +1,4 @@
+using Shared.Users;
 using System.Net;
 using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;

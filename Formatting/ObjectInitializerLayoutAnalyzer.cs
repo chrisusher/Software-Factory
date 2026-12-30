@@ -199,14 +199,15 @@ public sealed class ObjectInitializerLayoutAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression) || initializer.IsKind(SyntaxKind.WithInitializerExpression))
+        if (initializer.IsKind(SyntaxKind.ObjectInitializerExpression)
+            || initializer.IsKind(SyntaxKind.WithInitializerExpression)
+            || initializer.IsKind(SyntaxKind.CollectionInitializerExpression)
+            || initializer.IsKind(SyntaxKind.ComplexElementInitializerExpression))
         {
             return true;
         }
 
-        return (initializer.IsKind(SyntaxKind.ArrayInitializerExpression)
-                || initializer.IsKind(SyntaxKind.CollectionInitializerExpression)
-                || initializer.IsKind(SyntaxKind.ComplexElementInitializerExpression))
+        return initializer.IsKind(SyntaxKind.ArrayInitializerExpression)
             && initializer.DescendantNodes().Any(descendant => descendant is AnonymousObjectCreationExpressionSyntax
                 || descendant is InitializerExpressionSyntax nested
                     && (nested.IsKind(SyntaxKind.ObjectInitializerExpression) || nested.IsKind(SyntaxKind.WithInitializerExpression)));

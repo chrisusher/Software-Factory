@@ -49,7 +49,11 @@ internal static class InvestigateCommand
         {
             organization,
             project,
-            itemId, repository, branch, startAgent, handoffRevision
+            itemId,
+            repository,
+            branch,
+            startAgent,
+            handoffRevision
         };
         command.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(organization)!, result.GetValue(project)!, result.GetValue(itemId),
