@@ -49,6 +49,55 @@ public sealed class UserFunctionsTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
+    [Test]
+    public async Task Create_DuplicateEmailIgnoringCase_ReturnsConflict()
+    {
+        await using var context = new DatabaseContext(Options());
+        context.Organisations.Add(new Organisation
+        {
+            Id = "team",
+            AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+        });
+        await context.SaveChangesAsync();
+        var registry = new AccountUserRegistry(new EfAccountUserRepository(context), new EfOrganisationRepository(context));
+        var create = new CreateUser(registry);
+
+        Assert.That((await create.Run(Request("{\"id\":\"first\",\"email\":\"user@example.com\",\"organisationId\":\"team\"}"), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var response = await create.Run(Request("{\"id\":\"second\",\"email\":\"USER@example.com\",\"organisationId\":\"team\"}"), default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
+    [Test]
+    public async Task Update_DuplicateEmailIgnoringCase_ReturnsConflictAndKeepsOriginalEmail()
+    {
+        await using var context = new DatabaseContext(Options());
+        context.Organisations.Add(new Organisation
+        {
+            Id = "team",
+            AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+        });
+        context.Users.AddRange(new AccountUser
+        {
+            Id = "first",
+            Email = "user@example.com",
+            OrganisationId = "team"
+        }, new AccountUser
+        {
+            Id = "second",
+            Email = "other@example.com",
+            OrganisationId = "team"
+        });
+        await context.SaveChangesAsync();
+        var registry = new AccountUserRegistry(new EfAccountUserRepository(context), new EfOrganisationRepository(context));
+        const string changed = "{\"id\":\"second\",\"email\":\"USER@example.com\",\"organisationId\":\"team\"}";
+
+        var response = await new UpdateUser(registry).Run(Request(changed), "second", default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await registry.FindAsync("second", default))!.Email, Is.EqualTo("other@example.com"));
+    }
+
     private static DbContextOptions<DatabaseContext> Options() => new DbContextOptionsBuilder<DatabaseContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
     private static async Task<string> Body(HttpResponseData response)
     {

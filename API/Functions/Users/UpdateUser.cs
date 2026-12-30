@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Services.Users;
+using Shared.Enums;
 using Shared.Users;
 
 namespace API.Functions.Users;
@@ -29,12 +30,17 @@ public sealed class UpdateUser(AccountUserRegistry registry)
 
         return result switch
         {
-            true => await HttpResponses.JsonAsync(request, HttpStatusCode.OK, user!, token),
-            false => HttpResponses.Empty(request, HttpStatusCode.NotFound),
-            null => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            AccountUserWriteResult.Updated => await HttpResponses.JsonAsync(request, HttpStatusCode.OK, user!, token),
+            AccountUserWriteResult.NotFound => HttpResponses.Empty(request, HttpStatusCode.NotFound),
+            AccountUserWriteResult.Duplicate => await HttpResponses.JsonAsync(request, HttpStatusCode.Conflict, new
+            {
+                error = "Email address already belongs to another user."
+            }, token),
+            AccountUserWriteResult.Invalid => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "User ID must match the route and OrganisationId must reference an existing organisation."
-            }, token)
+            }, token),
+            _ => throw new InvalidOperationException("Unexpected user update result.")
         };
     }
 }

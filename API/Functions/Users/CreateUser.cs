@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Services.Users;
+using Shared.Enums;
 using Shared.Users;
 
 namespace API.Functions.Users;
@@ -29,15 +30,16 @@ public sealed class CreateUser(AccountUserRegistry registry)
 
         return result switch
         {
-            true => await HttpResponses.JsonAsync(request, HttpStatusCode.Created, user!, token),
-            false => await HttpResponses.JsonAsync(request, HttpStatusCode.Conflict, new
+            AccountUserWriteResult.Created => await HttpResponses.JsonAsync(request, HttpStatusCode.Created, user!, token),
+            AccountUserWriteResult.Duplicate => await HttpResponses.JsonAsync(request, HttpStatusCode.Conflict, new
             {
-                error = "User already exists."
+                error = "User ID or email address already exists."
             }, token),
-            null => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            AccountUserWriteResult.Invalid => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "User details and an existing organisation are required."
-            }, token)
+            }, token),
+            _ => throw new InvalidOperationException("Unexpected user creation result.")
         };
     }
 }

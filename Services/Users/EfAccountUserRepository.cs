@@ -12,6 +12,9 @@ public sealed class EfAccountUserRepository(DatabaseContext context) : IAccountU
     public Task<List<AccountUser>> ListAsync(CancellationToken cancellationToken) => context.Users.AsNoTracking().ToListAsync(cancellationToken);
     public Task<AccountUser?> FindAsync(string id, CancellationToken cancellationToken) => context.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
 
+    public Task<bool> EmailExistsAsync(string email, string? excludingId, CancellationToken cancellationToken) =>
+        context.Users.AsNoTracking().AnyAsync(user => user.Email.ToLower() == email.ToLower() && user.Id != excludingId, cancellationToken);
+
     public async Task<bool> TryCreateAsync(AccountUser user, CancellationToken cancellationToken)
     {
         context.Users.Add(user);
@@ -37,7 +40,10 @@ public sealed class EfAccountUserRepository(DatabaseContext context) : IAccountU
         var existing = await context.Users.FindAsync([user.Id], cancellationToken);
 
         if (existing is null)
+        {
             return false;
+        }
+
         existing.Email = user.Email;
         existing.OrganisationId = user.OrganisationId;
         await context.SaveChangesAsync(cancellationToken);
@@ -51,7 +57,10 @@ public sealed class EfAccountUserRepository(DatabaseContext context) : IAccountU
         var existing = await context.Users.FindAsync([id], cancellationToken);
 
         if (existing is null)
+        {
             return false;
+        }
+
         context.Users.Remove(existing);
         await context.SaveChangesAsync(cancellationToken);
 

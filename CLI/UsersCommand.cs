@@ -19,7 +19,12 @@ internal static class UsersCommand
         {
             Required = true
         };
-        var create = new Command("create", "Create an account user") { createId, createEmail, createOrganisation };
+        var create = new Command("create", "Create an account user")
+        {
+            createId,
+            createEmail,
+            createOrganisation
+        };
         create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, new AccountUser
         {
             Id = result.GetValue(createId)!,
@@ -29,7 +34,10 @@ internal static class UsersCommand
         var list = new Command("list", "List account users");
         list.SetAction(async (_, token) => await SendAsync("List", HttpMethod.Get, null, null, handler, token));
         var getId = new Argument<string>("id");
-        var get = new Command("get", "Read an account user") { getId };
+        var get = new Command("get", "Read an account user")
+        {
+            getId
+        };
         get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get, result.GetValue(getId), null, handler, token));
         var updateId = new Argument<string>("id");
         var updateEmail = new Option<string>("--email")
@@ -40,7 +48,12 @@ internal static class UsersCommand
         {
             Required = true
         };
-        var update = new Command("update", "Update an account user") { updateId, updateEmail, updateOrganisation };
+        var update = new Command("update", "Update an account user")
+        {
+            updateId,
+            updateEmail,
+            updateOrganisation
+        };
         update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put, result.GetValue(updateId), new AccountUser
         {
             Id = result.GetValue(updateId)!,
@@ -48,10 +61,20 @@ internal static class UsersCommand
             OrganisationId = result.GetValue(updateOrganisation)!
         }, handler, token));
         var deleteId = new Argument<string>("id");
-        var delete = new Command("delete", "Delete an account user") { deleteId };
+        var delete = new Command("delete", "Delete an account user")
+        {
+            deleteId
+        };
         delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete, result.GetValue(deleteId), null, handler, token));
 
-        return new Command("users", "Manage account users") { create, list, get, update, delete };
+        return new Command("users", "Manage account users")
+        {
+            create,
+            list,
+            get,
+            update,
+            delete
+        };
     }
 
     private static async Task<int> SendAsync(string operation, HttpMethod method, string? id, AccountUser? user, HttpMessageHandler? handler, CancellationToken token)
@@ -82,7 +105,9 @@ internal static class UsersCommand
             request.Headers.Add("x-functions-key", key);
 
             if (user is not null)
+            {
                 request.Content = JsonContent.Create(user);
+            }
             using var response = await client.SendAsync(request, token);
 
             if (!response.IsSuccessStatusCode)
