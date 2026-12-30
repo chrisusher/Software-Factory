@@ -16,7 +16,7 @@ public sealed class GetOrganisation(OrganisationRegistry registry)
         var organisation = await registry.FindAsync(id, cancellationToken);
 
         return organisation is null
-            ? OrganisationResponses.Empty(request, HttpStatusCode.NotFound)
-            : await OrganisationResponses.JsonAsync(request, HttpStatusCode.OK, organisation, cancellationToken);
+            ? HttpResponses.Empty(request, HttpStatusCode.NotFound)
+            : await HttpResponses.JsonAsync(request, HttpStatusCode.OK, organisation, cancellationToken);
     }
 }

@@ -13,6 +13,6 @@ public sealed class DeleteOrganisation(OrganisationRegistry registry)
         string id,
         CancellationToken cancellationToken) =>
         await registry.TryDeleteAsync(id, cancellationToken)
-            ? OrganisationResponses.Empty(request, HttpStatusCode.NoContent)
-            : OrganisationResponses.Empty(request, HttpStatusCode.NotFound);
+            ? HttpResponses.Empty(request, HttpStatusCode.NoContent)
+            : HttpResponses.Empty(request, HttpStatusCode.NotFound);
 }

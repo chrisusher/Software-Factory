@@ -22,14 +22,14 @@ public sealed partial class DeviceLogin
 
         try
         {
-            var body = await JsonSerializer.DeserializeAsync<PollDeviceLoginRequest>(request.Body, JsonOptions, cancellationToken);
+            var body = await JsonSerializer.DeserializeAsync<PollDeviceLoginRequest>(request.Body, HttpResponses.JsonOptions, cancellationToken);
             var result = await service.PollAsync(body?.DeviceCode ?? string.Empty, cancellationToken);
 
-            return await RespondAsync(request, HttpStatusCode.OK, result, cancellationToken);
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.OK, result, cancellationToken);
         }
         catch (JsonException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Invalid request."
             }, cancellationToken);

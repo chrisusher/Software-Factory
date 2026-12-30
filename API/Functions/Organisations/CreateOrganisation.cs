@@ -18,11 +18,11 @@ public sealed class CreateOrganisation(OrganisationRegistry registry)
 
         try
         {
-            organisation = await JsonSerializer.DeserializeAsync<Organisation>(request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
+            organisation = await JsonSerializer.DeserializeAsync<Organisation>(request.Body, HttpResponses.JsonOptions, cancellationToken);
         }
         catch (JsonException)
         {
-            return await OrganisationResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Invalid organisation JSON."
             }, cancellationToken);
@@ -30,7 +30,7 @@ public sealed class CreateOrganisation(OrganisationRegistry registry)
 
         if (organisation is null || string.IsNullOrWhiteSpace(organisation.Id) || string.IsNullOrWhiteSpace(organisation.AzureDevOpsOrganisationUrl))
         {
-            return await OrganisationResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Organisation ID and Azure DevOps organisation URL are required."
             }, cancellationToken);
@@ -41,12 +41,12 @@ public sealed class CreateOrganisation(OrganisationRegistry registry)
             var exists = await registry.FindAsync(organisation.Id, cancellationToken) is not null;
             var status = exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest;
 
-            return await OrganisationResponses.JsonAsync(request, status, new
+            return await HttpResponses.JsonAsync(request, status, new
             {
                 error = exists ? "Organisation already exists." : "Organisation ID or Azure DevOps organisation URL is invalid."
             }, cancellationToken);
         }
 
-        return await OrganisationResponses.JsonAsync(request, HttpStatusCode.Created, organisation, cancellationToken);
+        return await HttpResponses.JsonAsync(request, HttpStatusCode.Created, organisation, cancellationToken);
     }
 }

@@ -11,5 +11,5 @@ public sealed class ListOrganisations(OrganisationRegistry registry)
     public async Task<HttpResponseData> Run(
         [HttpTrigger(AuthorizationLevel.Function, "get", Route = "organisations")] HttpRequestData request,
         CancellationToken cancellationToken) =>
-        await OrganisationResponses.JsonAsync(request, HttpStatusCode.OK, await registry.ListAsync(cancellationToken), cancellationToken);
+        await HttpResponses.JsonAsync(request, HttpStatusCode.OK, await registry.ListAsync(cancellationToken), cancellationToken);
 }

@@ -19,11 +19,11 @@ public sealed class UpdateOrganisation(OrganisationRegistry registry)
 
         try
         {
-            organisation = await JsonSerializer.DeserializeAsync<Organisation>(request.Body, new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
+            organisation = await JsonSerializer.DeserializeAsync<Organisation>(request.Body, HttpResponses.JsonOptions, cancellationToken);
         }
         catch (JsonException)
         {
-            return await OrganisationResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Invalid organisation JSON."
             }, cancellationToken);
@@ -33,9 +33,9 @@ public sealed class UpdateOrganisation(OrganisationRegistry registry)
 
         return updated switch
         {
-            true => await OrganisationResponses.JsonAsync(request, HttpStatusCode.OK, organisation!, cancellationToken),
-            false => OrganisationResponses.Empty(request, HttpStatusCode.NotFound),
-            null => await OrganisationResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
+            true => await HttpResponses.JsonAsync(request, HttpStatusCode.OK, organisation!, cancellationToken),
+            false => HttpResponses.Empty(request, HttpStatusCode.NotFound),
+            null => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Organisation ID must match the route and its URL must be a valid Azure DevOps organisation URL."
             }, cancellationToken)

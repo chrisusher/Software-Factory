@@ -2,13 +2,17 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Azure.Functions.Worker.Http;
 
-namespace API.Functions.Organisations;
+namespace API.Functions;
 
-internal static class OrganisationResponses
+internal static class HttpResponses
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public static async Task<HttpResponseData> JsonAsync<T>(HttpRequestData request, HttpStatusCode status, T value, CancellationToken cancellationToken)
+    public static async Task<HttpResponseData> JsonAsync<T>(
+        HttpRequestData request,
+        HttpStatusCode status,
+        T value,
+        CancellationToken cancellationToken)
     {
         var response = request.CreateResponse(status);
         response.Headers.Add("Content-Type", "application/json; charset=utf-8");

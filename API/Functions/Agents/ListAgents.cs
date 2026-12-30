@@ -13,6 +13,6 @@ public sealed partial class AgentRegistryFunctions
     {
         var agents = await registry.ListAsync(cancellationToken);
 
-        return await RespondAsync(request, HttpStatusCode.OK, agents, cancellationToken);
+        return await HttpResponses.JsonAsync(request, HttpStatusCode.OK, agents, cancellationToken);
     }
 }

@@ -22,19 +22,19 @@ public sealed partial class DeviceLogin
 
         try
         {
-            var body = await JsonSerializer.DeserializeAsync<StartDeviceLoginRequest>(request.Body, JsonOptions, cancellationToken);
+            var body = await JsonSerializer.DeserializeAsync<StartDeviceLoginRequest>(request.Body, HttpResponses.JsonOptions, cancellationToken);
             var result = await service.StartAsync(body?.Email ?? string.Empty, cancellationToken);
 
             return result is null
-                ? await RespondAsync(request, HttpStatusCode.NotFound, new
+                ? await HttpResponses.JsonAsync(request, HttpStatusCode.NotFound, new
                 {
                     error = "Account not found."
                 }, cancellationToken)
-                : await RespondAsync(request, HttpStatusCode.OK, result, cancellationToken);
+                : await HttpResponses.JsonAsync(request, HttpStatusCode.OK, result, cancellationToken);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Enter a valid email address."
             }, cancellationToken);
