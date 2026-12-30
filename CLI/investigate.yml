@@ -49,7 +49,7 @@ steps:
       auth="$(printf ':%s' "$ADO_PAT" | base64 | tr -d '\n')"
       git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --quiet --branch "$ADO_BRANCH" -- "$ADO_REPOSITORY_URL" "$source_dir"
       source_commit="$(git -C "$source_dir" rev-parse HEAD)"
-      "$build_dir/aifactory" implement --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --target-branch "$ADO_BRANCH" --source-directory "$source_dir" --source-commit "$source_commit" --patch-output "$patch_file" --verification-command "$ADO_VERIFICATION_COMMAND" --agent "$AGENT_ID" --handoff-revision "$HANDOFF_REVISION"
+      "$build_dir/aifactory" implement --organization "$ADO_ORGANIZATION" --project "$ADO_PROJECT" --work-item-id "$WORK_ITEM_ID" --repository "$ADO_REPOSITORY" --target-branch "$ADO_BRANCH" --source-directory "$source_dir" --source-commit "$source_commit" --patch-output "$patch_file" --verification-command "$ADO_VERIFICATION_COMMAND" --agent "$AI_FACTORY_AGENT_ID" --handoff-revision "$HANDOFF_REVISION"
     displayName: Implement and publish work item
     env:
       ADO_ORGANIZATION: "__ORGANIZATION__"
@@ -61,7 +61,7 @@ steps:
       AIFACTORY_LIST_AGENTS_KEY: $(AIFACTORY_LIST_AGENTS_KEY)
       ADO_VERIFICATION_COMMAND: $(ADO_VERIFICATION_COMMAND)
       WORK_ITEM_ID: ${{ parameters.workItemId }}
-      AGENT_ID: ${{ parameters.agentId }}
+      AI_FACTORY_AGENT_ID: ${{ parameters.agentId }}
       HANDOFF_REVISION: ${{ parameters.handoffRevision }}
       ADO_PAT: $(ADO_PAT)
       AGENT_TEMPDIRECTORY: $(Agent.TempDirectory)

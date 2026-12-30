@@ -45,6 +45,12 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
     private async Task<string?> GetCurrentAgentTagAsync(int id, CancellationToken cancellationToken)
     {
         var item = await GetItemAsync(id, cancellationToken);
+
+        return GetCurrentAgentTag(item);
+    }
+
+    private static string? GetCurrentAgentTag(JsonNode item)
+    {
         var tags = item["fields"]?["System.Tags"]?.GetValue<string>() ?? string.Empty;
         var agentTags = tags.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(tag => tag.StartsWith("ai-factory:", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -56,12 +62,14 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
     {
         // A newer comment can be a pending transfer. The current tag identifies
         // which saved state has actually been committed to start a pipeline.
-        var currentAgent = await GetCurrentAgentTagAsync(id, cancellationToken);
+        var item = await GetItemAsync(id, cancellationToken);
+        var currentAgent = GetCurrentAgentTag(item);
 
         if (currentAgent is null)
         {
             return null;
         }
+        var original = new InvestigationWorkItem(item["fields"]?["System.Title"]?.GetValue<string>(), item["fields"]?["System.Description"]?.GetValue<string>());
 
         string? continuation = null;
         do
@@ -79,7 +87,7 @@ internal sealed class AzureDevOpsWorkItemProvider : IWorkItemProvider
 
             foreach (var comment in page["comments"]?.AsArray() ?? throw new InvalidOperationException("Azure DevOps returned no comments array."))
             {
-                var state = AgentHandoffTicket.Parse(comment?["text"]?.GetValue<string>());
+                var state = AgentHandoffTicket.Parse(comment?["text"]?.GetValue<string>(), original);
 
                 if (state is not null && state.Target.Equals(currentAgent, StringComparison.OrdinalIgnoreCase))
                 {
