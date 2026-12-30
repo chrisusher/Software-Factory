@@ -403,7 +403,9 @@ public sealed partial class CosmosIntegrationTests
         var request = new TestRequest(context.Object, JsonSerializer.SerializeToUtf8Bytes(body, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
 
         if (authorized)
+        {
             request.Headers.Add("Authorization", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("webhook:secret")));
+        }
 
         return request;
     }
@@ -474,7 +476,9 @@ public sealed partial class CosmosIntegrationTests
             if (barrier)
             {
                 if (Interlocked.Increment(ref writes) == 2)
+                {
                     ready.TrySetResult();
+                }
                 await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
             }
         }
