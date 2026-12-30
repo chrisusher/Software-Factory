@@ -54,7 +54,6 @@ public class DatabaseContext : DbContext
         organisation.HasKey(x => x.Id);
         organisation.HasPartitionKey(x => x.Id);
         organisation.Property(x => x.Id).ToJsonProperty("id");
-        organisation.Property(x => x.AzureDevOpsOrganisationUrl).ToJsonProperty("azureDevOpsOrganisationUrl");
 
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");

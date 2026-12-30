@@ -90,7 +90,7 @@ public sealed class OrganisationFunctionsTests
             Assert.That(entity.GetContainer(), Is.EqualTo("Organisations"));
             Assert.That(entity.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(Organisation.Id) }));
             Assert.That(entity.FindProperty(nameof(Organisation.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(entity.FindProperty(nameof(Organisation.AzureDevOpsOrganisationUrl))!.GetJsonPropertyName(), Is.EqualTo("azureDevOpsOrganisationUrl"));
+            Assert.That(entity.FindProperty(nameof(Organisation.AzureDevOpsOrganisationUrl))!.GetJsonPropertyName(), Is.EqualTo(nameof(Organisation.AzureDevOpsOrganisationUrl)));
         });
     }
 
