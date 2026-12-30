@@ -1,3 +1,4 @@
+using Shared.Users;
 namespace Services.Authentication;
 
 public interface IDeviceLoginRepository

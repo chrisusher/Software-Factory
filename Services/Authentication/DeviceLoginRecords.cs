@@ -73,17 +73,3 @@ public sealed class LoginToken
         get; init;
     }
 }
-
-public sealed class AccountUser
-{
-    [JsonPropertyName("id")]
-    public required string Id
-    {
-        get; init;
-    }
-
-    public required string Email
-    {
-        get; init;
-    }
-}

@@ -10,6 +10,7 @@ using Services.Authentication;
 using Services.Database;
 using Services.WorkItems;
 using Services.Organisations;
+using Services.Users;
 using Shared.Config;
 using Shared.Interfaces;
 
@@ -117,6 +118,8 @@ public static class Services
         services.AddScoped<AzureDevOpsWorkItemProvider>();
         services.AddScoped<IAgentDefinitionRepository, EfAgentDefinitionRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
+        services.AddScoped<IAccountUserRepository, EfAccountUserRepository>();
+        services.AddScoped<AccountUserRegistry>();
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<IAgentInstructionsStore>(serviceProvider =>
         {
