@@ -68,6 +68,18 @@ public sealed class OrganisationFunctionsTests
     }
 
     [Test]
+    public async Task Update_NullOrganisationId_ReturnsBadRequest()
+    {
+        await using var context = new DatabaseContext(Options());
+        var function = new UpdateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
+        const string body = "{\"id\":null,\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
+
+        var response = await function.Run(Request(body), "team", default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
     public void CosmosModel_Organisation_UsesIdContainerAndPartitionKey()
     {
         using var context = new DatabaseContext(new DbContextOptionsBuilder<DatabaseContext>()

@@ -39,6 +39,7 @@ public sealed partial class OrganisationRegistry(IOrganisationRepository reposit
 
     private static bool IsValid(Organisation? organisation) =>
         organisation is not null &&
+        organisation.Id is not null &&
         OrganisationIdPattern().IsMatch(organisation.Id) &&
         Uri.TryCreate(organisation.AzureDevOpsOrganisationUrl, UriKind.Absolute, out var uri) &&
         uri.Scheme == Uri.UriSchemeHttps &&
