@@ -3,6 +3,7 @@ using Services.Authentication;
 using Services.WorkItems;
 using Shared.Agents;
 using Shared.Organisations;
+using Shared.Projects;
 using Shared.Users;
 
 namespace Services.Database;
@@ -20,6 +21,7 @@ public class DatabaseContext : DbContext
     public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<Organisation> Organisations => Set<Organisation>();
+    public DbSet<Project> Projects => Set<Project>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
     public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
@@ -55,6 +57,13 @@ public class DatabaseContext : DbContext
         organisation.HasKey(x => x.Id);
         organisation.HasPartitionKey(x => x.Id);
         organisation.Property(x => x.Id).ToJsonProperty("id");
+
+        var project = modelBuilder.Entity<Project>();
+        project.ToContainer("Projects");
+        project.HasNoDiscriminator();
+        project.HasKey(x => x.Id);
+        project.HasPartitionKey(x => x.Id);
+        project.Property(x => x.Id).ToJsonProperty("id");
 
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");
