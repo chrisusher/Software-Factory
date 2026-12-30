@@ -89,7 +89,6 @@ public class DatabaseContext : DbContext
         user.HasKey(x => x.Id);
         user.HasPartitionKey(x => x.Id);
         user.Property(x => x.Id).ToJsonProperty("id");
-        user.Property(x => x.GitHubUsername).ToJsonProperty(nameof(AccountUser.GitHubUsername));
 
         var claim = modelBuilder.Entity<WorkItemClaim>();
         claim.ToContainer("WorkItemClaims");
