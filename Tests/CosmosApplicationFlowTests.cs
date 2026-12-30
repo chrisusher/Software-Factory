@@ -56,20 +56,23 @@ public sealed partial class CosmosIntegrationTests
         {
             Id = "user-1",
             Email = "user@example.com",
-            OrganisationId = "team"
+            OrganisationId = "team",
+            GitHubUsername = "octocat"
         };
 
         Assert.That((await create.Run(Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(ReadResponse<AccountUser[]>(await list.Run(Request(new object()), default)).Single().OrganisationId, Is.EqualTo("team"));
-        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).Email, Is.EqualTo("user@example.com"));
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.EqualTo("octocat"));
 
         var changed = new AccountUser
         {
             Id = "user-1",
             Email = "new@example.com",
-            OrganisationId = "team"
+            OrganisationId = "team",
+            GitHubUsername = "octo-user"
         };
         Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await context.Users.AsNoTracking().SingleAsync(user => user.Id == "user-1")).GitHubUsername, Is.EqualTo("octo-user"));
         Assert.That((await delete.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That((await get.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
@@ -107,13 +110,15 @@ public sealed partial class CosmosIntegrationTests
         {
             Id = "third",
             Email = "USER@example.com",
-            OrganisationId = "team"
+            OrganisationId = "team",
+            GitHubUsername = "third-user"
         }), default);
         var duplicateUpdate = await update.Run(Request(new AccountUser
         {
             Id = "second",
             Email = "USER@example.com",
-            OrganisationId = "team"
+            OrganisationId = "team",
+            GitHubUsername = "second-user"
         }), "second", default);
 
         Assert.That(duplicateCreate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));

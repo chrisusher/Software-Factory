@@ -37,7 +37,7 @@ public sealed class CreateUser(AccountUserRegistry registry)
             }, token),
             AccountUserWriteResult.Invalid => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
-                error = "User details and an existing organisation are required."
+                error = "User details, a GitHub username, and an existing organisation are required."
             }, token),
             _ => throw new InvalidOperationException("Unexpected user creation result.")
         };

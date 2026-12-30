@@ -8,9 +8,9 @@ namespace Tests;
 [TestFixture]
 public sealed class UsersCommandTests
 {
-    [TestCase("users create member --email member@example.com --organisation-id team", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
+    [TestCase("users create member --email member@example.com --organisation-id team --github-username octocat", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
     [TestCase("users get member", "AIFACTORY_READ_USER_KEY", "GET", "/api/users/member", false)]
-    [TestCase("users update member --email updated@example.com --organisation-id team", "AIFACTORY_UPDATE_USER_KEY", "PUT", "/api/users/member", true)]
+    [TestCase("users update member --email updated@example.com --organisation-id team --github-username octo-user", "AIFACTORY_UPDATE_USER_KEY", "PUT", "/api/users/member", true)]
     [TestCase("users delete member", "AIFACTORY_DELETE_USER_KEY", "DELETE", "/api/users/member", false)]
     [TestCase("users list", "AIFACTORY_LIST_USER_KEY", "GET", "/api/users", false)]
     public async Task Invoke_Command_SendsExpectedFunctionRequest(string command, string keyName, string method, string path, bool hasBody)
@@ -34,6 +34,7 @@ public sealed class UsersCommandTests
                 if (hasBody)
                 {
                     Assert.That(handler.Body, Does.Contain("\"organisationId\":\"team\""));
+                    Assert.That(handler.Body, Does.Contain("\"gitHubUsername\":"));
                 }
             });
         }
@@ -76,7 +77,7 @@ public sealed class UsersCommandTests
 
             var response = request.Method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK;
             var content = request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/member", StringComparison.Ordinal)
-                ? "{\"id\":\"member\",\"email\":\"member@example.com\",\"organisationId\":\"team\"}"
+                ? "{\"id\":\"member\",\"email\":\"member@example.com\",\"organisationId\":\"team\",\"gitHubUsername\":\"octocat\"}"
                 : request.Method == HttpMethod.Get ? "[]" : "{}";
 
             return new HttpResponseMessage(response)

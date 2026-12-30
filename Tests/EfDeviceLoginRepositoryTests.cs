@@ -35,6 +35,7 @@ public sealed class EfDeviceLoginRepositoryTests
             Assert.That(user.FindProperty(nameof(AccountUser.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo(nameof(AccountUser.OrganisationId)));
             Assert.That(user.FindProperty(nameof(AccountUser.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
             Assert.That(user.FindProperty(nameof(AccountUser.Email))!.GetJsonPropertyName(), Is.EqualTo("Email"));
+            Assert.That(user.FindProperty(nameof(AccountUser.GitHubUsername))!.GetJsonPropertyName(), Is.EqualTo(nameof(AccountUser.GitHubUsername)));
             Assert.That(session.GetContainer(), Is.EqualTo("DeviceSessions"));
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.UserId))!.GetJsonPropertyName(), Is.EqualTo("UserId"));
             Assert.That(session.FindProperty(nameof(DeviceLoginSession.DeviceSecretHash))!.GetJsonPropertyName(), Is.EqualTo("DeviceSecretHash"));
@@ -158,6 +159,30 @@ public sealed class EfDeviceLoginRepositoryTests
         }, default);
         var stored = await context.Tokens.AsNoTracking().SingleAsync();
         Assert.That(stored.ExpiresAt, Is.EqualTo(expiry));
+    }
+
+    [Test]
+    public async Task AccountUserRepository_GitHubUsernameOnCreateAndUpdate_PersistsUsername()
+    {
+        var options = new DbContextOptionsBuilder<DatabaseContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        await using var context = new DatabaseContext(options);
+        var repository = new Services.Users.EfAccountUserRepository(context);
+        var user = new AccountUser
+        {
+            Id = "user-1",
+            Email = "user@example.com",
+            OrganisationId = "org-1",
+            GitHubUsername = "octocat"
+        };
+
+        Assert.That(await repository.TryCreateAsync(user, default), Is.True);
+        Assert.That((await repository.FindAsync(user.Id, default))!.GitHubUsername, Is.EqualTo("octocat"));
+
+        user.GitHubUsername = "octo-user";
+        Assert.That(await repository.TryUpdateAsync(user, default), Is.True);
+        Assert.That((await repository.FindAsync(user.Id, default))!.GitHubUsername, Is.EqualTo("octo-user"));
     }
 
     [Test]
