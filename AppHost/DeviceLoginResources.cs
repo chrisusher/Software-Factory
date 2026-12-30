@@ -12,11 +12,11 @@ public static class DeviceLoginResources
     {
         database.AddContainer("agent-definitions", "/id", "AgentDefinitions");
         database.AddContainer("device-sessions", "/id", "DeviceSessions");
+        database.AddContainer("organisations", "/id", "Organisations");
         database.AddContainer("tokens", "/userId", "Tokens");
         database.AddContainer("users", "/id", "Users");
-        database.AddContainer("work-item-providers", "/id", "WorkItemProviders");
         database.AddContainer("work-item-claims", "/providerId", "WorkItemClaims");
-        database.AddContainer("organisations", "/id", "Organisations");
+        database.AddContainer("work-item-providers", "/id", "WorkItemProviders");
 
         cosmosDb.ConfigureInfrastructure(infrastructure =>
         {
