@@ -65,6 +65,20 @@ public sealed class ObjectInitializerLayoutTests
     }
 
     [Test]
+    public async Task FixAll_ExpandsSingleMemberCollectionInitializers()
+    {
+        const string source = "class C { object M() => new System.Collections.Generic.List<object> { new object() }; }";
+        const string expected = "class C { object M() => new System.Collections.Generic.List<object>\n{\n    new object()\n}; }";
+        var document = CreateDocument(source);
+
+        Assert.That(await GetDiagnosticsAsync(document), Is.Not.Empty);
+        var fixedDocument = await FixAllAsync(document);
+        Assert.That((await fixedDocument.GetTextAsync()).ToString(), Is.EqualTo(expected));
+        Assert.That(await GetDiagnosticsAsync(fixedDocument), Is.Empty);
+        AssertSameTokens(source, expected);
+    }
+
+    [Test]
     public async Task FixAll_HandlesObjectWithAndNestedMemberInitializers()
     {
         const string source = """
@@ -247,7 +261,7 @@ public sealed class ObjectInitializerLayoutTests
     }
 
     [Test]
-    public async Task Analyzer_AcceptsFormattedObjectsAndLeavesUnrelatedCollectionsAlone()
+    public async Task Analyzer_AcceptsFormattedObjectsAndCollectionInitializers()
     {
         const string source = """
             class C
@@ -262,7 +276,11 @@ public sealed class ObjectInitializerLayoutTests
                     {
                     },
                     Values = new[] { 1, 2, 3 },
-                    List = new System.Collections.Generic.List<int> { 1, 2 }
+                    List = new System.Collections.Generic.List<int>
+                    {
+                        1,
+                        2
+                    }
                 };
             }
             """;

@@ -30,7 +30,12 @@ internal static class LoginCommand
         {
             Description = "Web app base URL (default: http://localhost:5133/frontend/; or set AIFACTORY_WEB_URL)."
         };
-        var login = new Command("login", "Sign in using a device code") { email, apiUrl, webUrl };
+        var login = new Command("login", "Sign in using a device code")
+        {
+            email,
+            apiUrl,
+            webUrl
+        };
         login.SetAction(async (result, cancellationToken) => await RunAsync(
             result.GetValue(email)!,
             result.GetValue(apiUrl) ?? Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? DEFAULT_API_URL,

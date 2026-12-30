@@ -118,7 +118,9 @@ internal static class UsersCommand
             }
 
             if (response.StatusCode == HttpStatusCode.NoContent)
+            {
                 Console.WriteLine($"Deleted user '{id}'.");
+            }
             else if (method == HttpMethod.Get)
             {
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
@@ -127,10 +129,14 @@ internal static class UsersCommand
                     : [json.RootElement];
 
                 foreach (var entry in entries)
+                {
                     Console.WriteLine($"{entry.GetProperty("id").GetString()}\t{entry.GetProperty("email").GetString()}\t{entry.GetProperty("organisationId").GetString()}");
+                }
             }
             else
+            {
                 Console.WriteLine($"User '{user!.Id}' saved.");
+            }
 
             return 0;
         }

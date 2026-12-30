@@ -32,7 +32,9 @@ public sealed class UsersCommandTests
                 Assert.That(handler.Body is not null, Is.EqualTo(hasBody));
 
                 if (hasBody)
+                {
                     Assert.That(handler.Body, Does.Contain("\"organisationId\":\"team\""));
+                }
             });
         }
         finally
@@ -68,7 +70,9 @@ public sealed class UsersCommandTests
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(token);
 
             if (request.Method == HttpMethod.Delete)
+            {
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
 
             var response = request.Method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK;
             var content = request.Method == HttpMethod.Get && request.RequestUri!.AbsolutePath.EndsWith("/member", StringComparison.Ordinal)

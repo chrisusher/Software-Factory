@@ -46,7 +46,11 @@ internal static class AgentsCommand
         var list = new Command("list", "List registered agents");
         list.SetAction(async (result, cancellationToken) => await SendAsync(null, handler, cancellationToken));
 
-        return new Command("agents", "Manage reusable agents") { create, list };
+        return new Command("agents", "Manage reusable agents")
+        {
+            create,
+            list
+        };
     }
 
     private static async Task<int> CreateAsync(string id, string description, string path, string access, string[] handoff, HttpMessageHandler? handler, CancellationToken cancellationToken)
