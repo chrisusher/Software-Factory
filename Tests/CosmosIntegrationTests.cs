@@ -99,10 +99,17 @@ public sealed partial class CosmosIntegrationTests
         firstContext.Users.Add(new AccountUser
         {
             Id = id,
-            Email = "User@Example.com"
+            Email = "User@Example.com",
+            GitHubUsername = "octocat"
         });
         await firstContext.SaveChangesAsync();
         Assert.That((await firstRepository.FindUserByEmailAsync("user@example.com", default))?.Id, Is.EqualTo(id));
+        var users = client!.GetContainer(databaseName, "Users");
+        using (var userResponse = await users.ReadItemStreamAsync(id, new PartitionKey(id)))
+        {
+            using var userJson = await JsonDocument.ParseAsync(userResponse.Content);
+            Assert.That(userJson.RootElement.GetProperty(nameof(AccountUser.GitHubUsername)).GetString(), Is.EqualTo("octocat"));
+        }
         var session = new DeviceLoginSession
         {
             Id = id,
