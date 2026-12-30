@@ -83,14 +83,6 @@ public sealed class OrganisationsCommandTests
         }
     }
 
-    private enum HttpMethodType
-    {
-        Get,
-        Post,
-        Put,
-        Delete
-    }
-
     private sealed class OrganisationHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
     {
         public HttpMethod? Method

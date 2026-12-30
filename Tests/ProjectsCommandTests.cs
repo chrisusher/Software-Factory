@@ -72,14 +72,6 @@ public sealed class ProjectsCommandTests
         }
     }
 
-    private enum HttpMethodType
-    {
-        Get,
-        Post,
-        Put,
-        Delete
-    }
-
     private sealed class ProjectHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
     {
         public HttpMethod? Method
