@@ -53,6 +53,11 @@ var containers = [
     ttl: null
   }
   {
+    name: 'Projects'
+    partitionKey: '/OrganisationId'
+    ttl: null
+  }
+  {
     name: 'Tokens'
     partitionKey: '/userId'
     ttl: 14400

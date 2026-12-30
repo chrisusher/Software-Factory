@@ -1,0 +1,110 @@
+using System.Net;
+using System.Text;
+using CLI;
+using NUnit.Framework;
+
+namespace Tests;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class ProjectsCommandTests
+{
+    private static readonly string[] KeyNames =
+    [
+        "AIFACTORY_CREATE_PROJECT_KEY", "AIFACTORY_LIST_PROJECT_KEY", "AIFACTORY_READ_PROJECT_KEY",
+        "AIFACTORY_UPDATE_PROJECT_KEY", "AIFACTORY_DELETE_PROJECT_KEY", "AIFACTORY_API_URL"
+    ];
+
+    private readonly Dictionary<string, string?> previous = [];
+
+    [SetUp]
+    public void SetUp()
+    {
+        foreach (var name in KeyNames)
+        {
+            previous[name] = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, name == "AIFACTORY_API_URL" ? "https://example.test/root/" : $"secret-{name}");
+        }
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (var pair in previous)
+        {
+            Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        }
+    }
+
+    [TestCase("projects", "create", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory", HttpMethodType.Post, "api/projects", "CREATE")]
+    [TestCase("projects", "list", HttpMethodType.Get, "api/projects", "LIST")]
+    [TestCase("projects", "get", "team", "project-1", HttpMethodType.Get, "api/projects/team/project-1", "READ")]
+    [TestCase("projects", "update", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory Next", HttpMethodType.Put, "api/projects/team/project-1", "UPDATE")]
+    [TestCase("projects", "delete", "team", "project-1", HttpMethodType.Delete, "api/projects/team/project-1", "DELETE")]
+    public async Task Command_ProjectOperation_SendsHttpRequest(params object[] values)
+    {
+        var method = (HttpMethodType)values[^3];
+        var path = (string)values[^2];
+        var operation = (string)values[^1];
+        var args = values[..^3].Cast<string>().ToArray();
+        var handler = new ProjectHandler(method, path, $"secret-AIFACTORY_{operation}_PROJECT_KEY");
+
+        var exitCode = await LoginCommand.InvokeAsync(args, handler);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exitCode, Is.Zero);
+            Assert.That(handler.Method, Is.EqualTo(method switch
+            {
+                HttpMethodType.Post => HttpMethod.Post,
+                HttpMethodType.Get => HttpMethod.Get,
+                HttpMethodType.Put => HttpMethod.Put,
+                _ => HttpMethod.Delete
+            }));
+            Assert.That(handler.Uri, Is.EqualTo($"https://example.test/root/{path}"));
+            Assert.That(handler.Key, Is.EqualTo($"secret-AIFACTORY_{operation}_PROJECT_KEY"));
+        });
+
+        if (method is HttpMethodType.Post or HttpMethodType.Put)
+        {
+            Assert.That(handler.Body, Does.Contain("azureDevOpsProjectName"));
+            Assert.That(handler.Body, Does.Contain("organisationId"));
+        }
+    }
+
+    private sealed class ProjectHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
+    {
+        public HttpMethod? Method
+        {
+            get; private set;
+        }
+        public string? Uri
+        {
+            get; private set;
+        }
+        public string? Key
+        {
+            get; private set;
+        }
+        public string? Body
+        {
+            get; private set;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Method = request.Method;
+            Uri = request.RequestUri!.ToString();
+            Key = request.Headers.GetValues("x-functions-key").Single();
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            Assert.That(Uri, Does.EndWith(expectedPath));
+            Assert.That(Key, Is.EqualTo(expectedKey));
+
+            return new HttpResponseMessage(expectedMethod == HttpMethodType.Delete ? HttpStatusCode.NoContent :
+                expectedMethod == HttpMethodType.Post ? HttpStatusCode.Created : HttpStatusCode.OK)
+            {
+                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" : "{}", Encoding.UTF8, "application/json")
+            };
+        }
+    }
+}
