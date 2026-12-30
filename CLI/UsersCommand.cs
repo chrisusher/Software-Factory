@@ -19,10 +19,7 @@ internal static class UsersCommand
         {
             Required = true
         };
-        var createGitHubUsername = new Option<string>("--github-username")
-        {
-            Required = true
-        };
+        var createGitHubUsername = new Option<string?>("--github-username");
         var create = new Command("create", "Create an account user")
         {
             createId,
@@ -35,7 +32,7 @@ internal static class UsersCommand
             Id = result.GetValue(createId)!,
             Email = result.GetValue(createEmail)!,
             OrganisationId = result.GetValue(createOrganisation)!,
-            GitHubUsername = result.GetValue(createGitHubUsername)!
+            GitHubUsername = result.GetValue(createGitHubUsername)
         }, handler, token));
         var list = new Command("list", "List account users");
         list.SetAction(async (_, token) => await SendAsync("List", HttpMethod.Get, null, null, handler, token));
@@ -54,10 +51,7 @@ internal static class UsersCommand
         {
             Required = true
         };
-        var updateGitHubUsername = new Option<string>("--github-username")
-        {
-            Required = true
-        };
+        var updateGitHubUsername = new Option<string?>("--github-username");
         var update = new Command("update", "Update an account user")
         {
             updateId,
@@ -70,7 +64,7 @@ internal static class UsersCommand
             Id = result.GetValue(updateId)!,
             Email = result.GetValue(updateEmail)!,
             OrganisationId = result.GetValue(updateOrganisation)!,
-            GitHubUsername = result.GetValue(updateGitHubUsername)!
+            GitHubUsername = result.GetValue(updateGitHubUsername)
         }, handler, token));
         var deleteId = new Argument<string>("id");
         var delete = new Command("delete", "Delete an account user")

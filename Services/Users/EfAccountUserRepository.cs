@@ -46,7 +46,13 @@ public sealed class EfAccountUserRepository(DatabaseContext context) : IAccountU
 
         existing.Email = user.Email;
         existing.OrganisationId = user.OrganisationId;
-        existing.GitHubUsername = user.GitHubUsername;
+
+        if (!string.IsNullOrWhiteSpace(user.GitHubUsername))
+        {
+            existing.GitHubUsername = user.GitHubUsername;
+        }
+
+        user.GitHubUsername = existing.GitHubUsername;
         await context.SaveChangesAsync(cancellationToken);
         context.Entry(existing).State = EntityState.Detached;
 

@@ -43,7 +43,6 @@ public sealed class AccountUserRegistry(IAccountUserRepository users, IOrganisat
     public Task<bool> TryDeleteAsync(string id, CancellationToken token) => users.TryDeleteAsync(id, token);
 
     private static bool IsValid(AccountUser? user) => user is not null && !string.IsNullOrWhiteSpace(user.Id) &&
-        !string.IsNullOrWhiteSpace(user.OrganisationId) && !string.IsNullOrWhiteSpace(user.GitHubUsername) &&
-        MailAddress.TryCreate(user.Email, out var address) &&
+        !string.IsNullOrWhiteSpace(user.OrganisationId) && MailAddress.TryCreate(user.Email, out var address) &&
         address.Address.Equals(user.Email, StringComparison.OrdinalIgnoreCase);
 }

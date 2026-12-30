@@ -56,23 +56,27 @@ public sealed partial class CosmosIntegrationTests
         {
             Id = "user-1",
             Email = "user@example.com",
-            OrganisationId = "team",
-            GitHubUsername = "octocat"
+            OrganisationId = "team"
         };
 
         Assert.That((await create.Run(Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(ReadResponse<AccountUser[]>(await list.Run(Request(new object()), default)).Single().OrganisationId, Is.EqualTo("team"));
-        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.EqualTo("octocat"));
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.Null);
 
         var changed = new AccountUser
         {
             Id = "user-1",
             Email = "new@example.com",
             OrganisationId = "team",
-            GitHubUsername = "octo-user"
+            GitHubUsername = "octocat"
         };
         Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await context.Users.AsNoTracking().SingleAsync(user => user.Id == "user-1")).GitHubUsername, Is.EqualTo("octo-user"));
+        Assert.That((await context.Users.AsNoTracking().SingleAsync(user => user.Id == "user-1")).GitHubUsername, Is.EqualTo("octocat"));
+
+        changed.GitHubUsername = null;
+        changed.Email = "newer@example.com";
+        Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.EqualTo("octocat"));
         Assert.That((await delete.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         Assert.That((await get.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }

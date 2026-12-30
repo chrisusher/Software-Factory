@@ -38,7 +38,7 @@ public sealed class UpdateUser(AccountUserRegistry registry)
             }, token),
             AccountUserWriteResult.Invalid => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
-                error = "User ID must match the route, GitHub username must be provided, and OrganisationId must reference an existing organisation."
+                error = "User ID must match the route and OrganisationId must reference an existing organisation."
             }, token),
             _ => throw new InvalidOperationException("Unexpected user update result.")
         };
