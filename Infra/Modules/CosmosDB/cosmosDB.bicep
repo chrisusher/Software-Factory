@@ -67,6 +67,11 @@ var containers = [
     partitionKey: '/providerId'
     ttl: null
   }
+  {
+    name: 'Organisations'
+    partitionKey: '/id'
+    ttl: null
+  }
 ]
 
 resource container 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers@2024-05-15' = [for item in containers: {

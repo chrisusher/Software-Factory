@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Agents;
 using Services.Authentication;
 using Services.WorkItems;
+using Shared.Organisations;
 
 namespace Services.Database;
 
@@ -21,6 +22,7 @@ public class DatabaseContext : DbContext
     public DbSet<AccountUser> Users => Set<AccountUser>();
     public DbSet<WorkItemProvider> WorkItemProviders => Set<WorkItemProvider>();
     public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
+    public DbSet<Organisation> Organisations => Set<Organisation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -82,6 +84,14 @@ public class DatabaseContext : DbContext
         });
         claim.HasPartitionKey(x => x.ProviderId);
         claim.Property(x => x.ProviderId).ToJsonProperty("providerId");
+
+        var organisation = modelBuilder.Entity<Organisation>();
+        organisation.ToContainer("Organisations");
+        organisation.HasNoDiscriminator();
+        organisation.HasKey(x => x.Id);
+        organisation.HasPartitionKey(x => x.Id);
+        organisation.Property(x => x.Id).ToJsonProperty("id");
+        organisation.Property(x => x.AzureDevOpsOrganisationUrl).ToJsonProperty("azureDevOpsOrganisationUrl");
 
     }
 }
