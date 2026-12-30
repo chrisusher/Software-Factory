@@ -68,7 +68,6 @@ public class DatabaseContext : DbContext
         });
         project.HasPartitionKey(x => x.OrganisationId);
         project.Property(x => x.Id).ToJsonProperty("id");
-        project.Property(x => x.OrganisationId).ToJsonProperty("orgId");
 
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");

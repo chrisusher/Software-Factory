@@ -1,13 +1,9 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using API.Functions.Projects;
-using Microsoft.Azure.Functions.Worker;
-using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Moq;
 using NUnit.Framework;
 using Services.Database;
 using Services.Organisations;
@@ -44,26 +40,26 @@ public sealed class ProjectFunctionsTests
         var delete = new DeleteProject(registry);
         const string initial = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}";
 
-        Assert.That((await create.Run(Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        using (var listed = Read(await list.Run(Request(), default)))
+        Assert.That((await create.Run(FunctionTestResponses.Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
             Assert.That(listed.RootElement[0].GetProperty("organisationId").GetString(), Is.EqualTo("team"));
             Assert.That(listed.RootElement[0].GetProperty("azureDevOpsProjectName").GetString(), Is.EqualTo("Factory"));
         }
 
-        Assert.That((await get.Run(Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         const string moved = "{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}";
-        Assert.That((await update.Run(Request(moved), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await update.Run(FunctionTestResponses.Request(moved), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         const string changed = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory Next\"}";
-        Assert.That((await update.Run(Request(changed), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        using (var updated = Read(await get.Run(Request(), "team", "project-1", default)))
+        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var updated = FunctionTestResponses.ReadJson(await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)))
         {
             Assert.That(updated.RootElement.GetProperty("azureDevOpsProjectName").GetString(), Is.EqualTo("Factory Next"));
         }
 
-        Assert.That((await delete.Run(Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await delete.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
@@ -85,13 +81,13 @@ public sealed class ProjectFunctionsTests
         var registry = new ProjectRegistry(new EfProjectRepository(context), new EfOrganisationRepository(context));
         var create = new CreateProject(registry);
 
-        var first = await create.Run(Request("{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}"), default);
-        var second = await create.Run(Request("{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}"), default);
+        var first = await create.Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}"), default);
+        var second = await create.Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}"), default);
 
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        using var teamProject = Read(await new GetProject(registry).Run(Request(), "team", "project-1", default));
-        using var otherProject = Read(await new GetProject(registry).Run(Request(), "other", "project-1", default));
+        using var teamProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "team", "project-1", default));
+        using var otherProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "other", "project-1", default));
 
         Assert.That(teamProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("team"));
         Assert.That(otherProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("other"));
@@ -111,8 +107,8 @@ public sealed class ProjectFunctionsTests
         var create = new CreateProject(registry);
         const string body = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}";
 
-        Assert.That((await create.Run(Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That((await create.Run(Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That((await create.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That((await create.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
     }
 
     [TestCase("{\"id\":\"bad/id\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}")]
@@ -129,7 +125,7 @@ public sealed class ProjectFunctionsTests
         await context.SaveChangesAsync();
         var registry = new ProjectRegistry(new EfProjectRepository(context), new EfOrganisationRepository(context));
 
-        Assert.That((await new CreateProject(registry).Run(Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await new CreateProject(registry).Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
     [Test]
@@ -144,7 +140,7 @@ public sealed class ProjectFunctionsTests
         await context.SaveChangesAsync();
         var registry = new ProjectRegistry(new EfProjectRepository(context), new EfOrganisationRepository(context));
 
-        var response = await new UpdateProject(registry).Run(Request("{\"id\":\"project-1\",\"organisationId\":null,\"azureDevOpsProjectName\":\"Factory\"}"), "team", "project-1", default);
+        var response = await new UpdateProject(registry).Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":null,\"azureDevOpsProjectName\":\"Factory\"}"), "team", "project-1", default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
@@ -163,7 +159,7 @@ public sealed class ProjectFunctionsTests
             Assert.That(entity.FindPrimaryKey()!.Properties.Select(property => property.Name),
                 Is.EqualTo(new[] { nameof(Project.OrganisationId), nameof(Project.Id) }));
             Assert.That(entity.FindProperty(nameof(Project.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(entity.FindProperty(nameof(Project.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo("orgId"));
+            Assert.That(entity.FindProperty(nameof(Project.OrganisationId))!.GetJsonPropertyName(), Is.EqualTo(nameof(Project.OrganisationId)));
             Assert.That(entity.FindProperty(nameof(Project.AzureDevOpsProjectName))!.GetJsonPropertyName(), Is.EqualTo(nameof(Project.AzureDevOpsProjectName)));
         });
     }
@@ -171,24 +167,4 @@ public sealed class ProjectFunctionsTests
     private static DbContextOptions<DatabaseContext> Options() =>
         new DbContextOptionsBuilder<DatabaseContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
-    private static HttpRequestData Request(string body = "")
-    {
-        var context = Mock.Of<FunctionContext>();
-        var response = new Mock<HttpResponseData>(context);
-        response.SetupAllProperties();
-        response.Object.Body = new MemoryStream();
-        response.Object.Headers = new HttpHeadersCollection();
-        var request = new Mock<HttpRequestData>(context);
-        request.SetupGet(item => item.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(body)));
-        request.Setup(item => item.CreateResponse()).Returns(response.Object);
-
-        return request.Object;
-    }
-
-    private static JsonDocument Read(HttpResponseData response)
-    {
-        response.Body.Position = 0;
-
-        return JsonDocument.Parse(response.Body);
-    }
 }

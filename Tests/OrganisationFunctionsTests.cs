@@ -1,13 +1,9 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using API.Functions.Organisations;
-using Microsoft.Azure.Functions.Worker;
-using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using Moq;
 using NUnit.Framework;
 using Services.Database;
 using Services.Organisations;
@@ -30,21 +26,21 @@ public sealed class OrganisationFunctionsTests
         var delete = new DeleteOrganisation(registry);
         const string initial = "{\"id\":\"chrisusher\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/chrisusher\"}";
 
-        var created = await create.Run(Request(initial), default);
+        var created = await create.Run(FunctionTestResponses.Request(initial), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        var listed = await list.Run(Request(), default);
-        using (var json = Read(listed))
+        var listed = await list.Run(FunctionTestResponses.Request(), default);
+        using (var json = FunctionTestResponses.ReadJson(listed))
         {
             Assert.That(json.RootElement.GetArrayLength(), Is.EqualTo(1));
         }
 
-        var read = await get.Run(Request(), "chrisusher", default);
+        var read = await get.Run(FunctionTestResponses.Request(), "chrisusher", default);
         Assert.That(read.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         const string changed = "{\"id\":\"chrisusher\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/newname\"}";
-        Assert.That((await update.Run(Request(changed), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await get.Run(Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await delete.Run(Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await delete.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [TestCase("{\"id\":\"bad/id\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}")]
@@ -53,7 +49,7 @@ public sealed class OrganisationFunctionsTests
     public async Task Create_InvalidOrganisation_ReturnsBadRequest(string body)
     {
         await using var context = new DatabaseContext(Options());
-        var response = await new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context))).Run(Request(body), default);
+        var response = await new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context))).Run(FunctionTestResponses.Request(body), default);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
@@ -63,8 +59,8 @@ public sealed class OrganisationFunctionsTests
         await using var context = new DatabaseContext(Options());
         var function = new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
         const string body = "{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
-        await function.Run(Request(body), default);
-        Assert.That((await function.Run(Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        await function.Run(FunctionTestResponses.Request(body), default);
+        Assert.That((await function.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
     }
 
     [Test]
@@ -74,7 +70,7 @@ public sealed class OrganisationFunctionsTests
         var function = new UpdateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
         const string body = "{\"id\":null,\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
 
-        var response = await function.Run(Request(body), "team", default);
+        var response = await function.Run(FunctionTestResponses.Request(body), "team", default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
@@ -97,24 +93,4 @@ public sealed class OrganisationFunctionsTests
     private static DbContextOptions<DatabaseContext> Options() =>
         new DbContextOptionsBuilder<DatabaseContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
-    private static HttpRequestData Request(string body = "")
-    {
-        var context = Mock.Of<FunctionContext>();
-        var response = new Mock<HttpResponseData>(context);
-        response.SetupAllProperties();
-        response.Object.Body = new MemoryStream();
-        response.Object.Headers = new HttpHeadersCollection();
-        var request = new Mock<HttpRequestData>(context);
-        request.SetupGet(item => item.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(body)));
-        request.Setup(item => item.CreateResponse()).Returns(response.Object);
-
-        return request.Object;
-    }
-
-    private static JsonDocument Read(HttpResponseData response)
-    {
-        response.Body.Position = 0;
-
-        return JsonDocument.Parse(response.Body);
-    }
 }
