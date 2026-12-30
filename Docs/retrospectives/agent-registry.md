@@ -60,10 +60,11 @@ following candidates address those recurring review findings.
    judge whether the components describe the method, input, and result.
 3. **Check ordering of new registry entries.** The user separately corrected
    the Aspire container declaration, the Bicep container entry, and the EF
-   set and model configuration. Add focused checks for the ordering of these
-   lists and configuration blocks, with a baseline for pre-existing
-   out-of-order entries. Define the sort key for each location first, since
-   current work-item entries are themselves out of order.
+   set and model configuration. PR #28 confirmed alphabetical order as the
+   preferred sort key: kebab-case AppHost resource names, then PascalCase
+   container names in Bicep, DbSet declarations, and EF model configuration.
+   Those lists were sorted in PR #28. Add focused checks for their ordering,
+   with a baseline for pre-existing out-of-order entries.
 4. **Keep the checks in the normal verification path.** The repository already
    loads its custom Roslyn analyzers through `Directory.Build.targets`, and CI
    runs the build and formatting verification. Integrate C# diagnostics there

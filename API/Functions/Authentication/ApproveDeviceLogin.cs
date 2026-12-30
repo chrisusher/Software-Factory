@@ -24,7 +24,7 @@ public sealed partial class DeviceLogin
 
         if (!AllowApprovalAttempt(address))
         {
-            return await RespondAsync(request, HttpStatusCode.TooManyRequests, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.TooManyRequests, new
             {
                 error = "Too many attempts. Try again later."
             }, cancellationToken);
@@ -32,22 +32,22 @@ public sealed partial class DeviceLogin
 
         try
         {
-            var body = await JsonSerializer.DeserializeAsync<ApproveDeviceLoginRequest>(request.Body, JsonOptions, cancellationToken);
+            var body = await JsonSerializer.DeserializeAsync<ApproveDeviceLoginRequest>(request.Body, HttpResponses.JsonOptions, cancellationToken);
             var approved = await service.ApproveAsync(body?.UserCode ?? string.Empty, cancellationToken);
 
             return approved
-                ? await RespondAsync(request, HttpStatusCode.OK, new
+                ? await HttpResponses.JsonAsync(request, HttpStatusCode.OK, new
                 {
                     approved = true
                 }, cancellationToken)
-                : await RespondAsync(request, HttpStatusCode.BadRequest, new
+                : await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
                 {
                     error = "The code is invalid, expired, or already used."
                 }, cancellationToken);
         }
         catch (JsonException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Enter an eight-digit code."
             }, cancellationToken);

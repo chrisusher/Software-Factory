@@ -19,11 +19,11 @@ public sealed partial class AgentRegistryFunctions
 
         try
         {
-            definition = await JsonSerializer.DeserializeAsync<AgentDefinition>(request.Body, JsonOptions, cancellationToken);
+            definition = await JsonSerializer.DeserializeAsync<AgentDefinition>(request.Body, HttpResponses.JsonOptions, cancellationToken);
         }
         catch (JsonException)
         {
-            return await RespondAsync(request, HttpStatusCode.BadRequest, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = "Invalid agent definition JSON."
             }, cancellationToken);
@@ -33,12 +33,12 @@ public sealed partial class AgentRegistryFunctions
 
         return result.Status switch
         {
-            AgentCreationStatus.Created => await RespondAsync(request, HttpStatusCode.Created, definition, cancellationToken),
-            AgentCreationStatus.Invalid => await RespondAsync(request, HttpStatusCode.BadRequest, new
+            AgentCreationStatus.Created => await HttpResponses.JsonAsync(request, HttpStatusCode.Created, definition, cancellationToken),
+            AgentCreationStatus.Invalid => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
                 error = result.Error
             }, cancellationToken),
-            AgentCreationStatus.Duplicate => await RespondAsync(request, HttpStatusCode.Conflict, new
+            AgentCreationStatus.Duplicate => await HttpResponses.JsonAsync(request, HttpStatusCode.Conflict, new
             {
                 error = result.Error
             }, cancellationToken),

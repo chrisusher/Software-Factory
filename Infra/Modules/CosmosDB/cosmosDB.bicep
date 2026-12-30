@@ -48,6 +48,11 @@ var containers = [
     ttl: 600
   }
   {
+    name: 'Organisations'
+    partitionKey: '/id'
+    ttl: null
+  }
+  {
     name: 'Tokens'
     partitionKey: '/userId'
     ttl: 14400
@@ -58,13 +63,13 @@ var containers = [
     ttl: null
   }
   {
-    name: 'WorkItemProviders'
-    partitionKey: '/id'
+    name: 'WorkItemClaims'
+    partitionKey: '/providerId'
     ttl: null
   }
   {
-    name: 'WorkItemClaims'
-    partitionKey: '/providerId'
+    name: 'WorkItemProviders'
+    partitionKey: '/id'
     ttl: null
   }
 ]

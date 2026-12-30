@@ -10,19 +10,8 @@ namespace API.Functions;
 
 public sealed partial class DeviceLogin(DeviceLoginService service)
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly ConcurrentDictionary<string, AttemptWindow> ApprovalAttempts = new();
     private static int cleanupCounter;
-
-    private static async Task<HttpResponseData> RespondAsync<T>(HttpRequestData request, HttpStatusCode status, T value, CancellationToken cancellationToken)
-    {
-        var response = request.CreateResponse(status);
-        response.Headers.Add("Content-Type", "application/json; charset=utf-8");
-        response.Headers.Add("Cache-Control", "no-store");
-        await JsonSerializer.SerializeAsync(response.Body, value, JsonOptions, cancellationToken);
-
-        return response;
-    }
 
     // A per-instance backstop; deployments must also enforce a distributed rate limit at the edge.
     private static bool AllowApprovalAttempt(string address)

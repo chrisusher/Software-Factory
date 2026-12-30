@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Shared.Agents;
 using Services.Authentication;
 using Services.WorkItems;
+using Shared.Agents;
+using Shared.Organisations;
 
 namespace Services.Database;
 
@@ -17,10 +18,11 @@ public class DatabaseContext : DbContext
 
     public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
+    public DbSet<Organisation> Organisations => Set<Organisation>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
-    public DbSet<WorkItemProvider> WorkItemProviders => Set<WorkItemProvider>();
     public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
+    public DbSet<WorkItemProvider> WorkItemProviders => Set<WorkItemProvider>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,6 +48,13 @@ public class DatabaseContext : DbContext
         session.Property(x => x.TimeToLiveSeconds).ToJsonProperty("ttl");
         session.Property(x => x.ETag).IsETagConcurrency();
 
+        var organisation = modelBuilder.Entity<Organisation>();
+        organisation.ToContainer("Organisations");
+        organisation.HasNoDiscriminator();
+        organisation.HasKey(x => x.Id);
+        organisation.HasPartitionKey(x => x.Id);
+        organisation.Property(x => x.Id).ToJsonProperty("id");
+
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");
         token.HasNoDiscriminator();
@@ -66,12 +75,6 @@ public class DatabaseContext : DbContext
         user.HasKey(x => x.Id);
         user.HasPartitionKey(x => x.Id);
 
-        var provider = modelBuilder.Entity<WorkItemProvider>();
-        provider.ToContainer("WorkItemProviders");
-        provider.HasNoDiscriminator();
-        provider.HasKey(x => x.Id);
-        provider.HasPartitionKey(x => x.Id);
-
         var claim = modelBuilder.Entity<WorkItemClaim>();
         claim.ToContainer("WorkItemClaims");
         claim.HasNoDiscriminator();
@@ -82,6 +85,12 @@ public class DatabaseContext : DbContext
         });
         claim.HasPartitionKey(x => x.ProviderId);
         claim.Property(x => x.ProviderId).ToJsonProperty("providerId");
+
+        var provider = modelBuilder.Entity<WorkItemProvider>();
+        provider.ToContainer("WorkItemProviders");
+        provider.HasNoDiscriminator();
+        provider.HasKey(x => x.Id);
+        provider.HasPartitionKey(x => x.Id);
 
     }
 }
