@@ -61,7 +61,11 @@ public class DatabaseContext : DbContext
         var project = modelBuilder.Entity<Project>();
         project.ToContainer("Projects");
         project.HasNoDiscriminator();
-        project.HasKey(x => x.Id);
+        project.HasKey(x => new
+        {
+            x.OrganisationId,
+            x.Id
+        });
         project.HasPartitionKey(x => x.OrganisationId);
         project.Property(x => x.Id).ToJsonProperty("id");
         project.Property(x => x.OrganisationId).ToJsonProperty("orgId");

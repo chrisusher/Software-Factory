@@ -51,7 +51,9 @@ Cosmos DB does not enforce cross-container foreign keys, so the project registry
 checks the organisation on create and update. Projects are stored in their own
 `Projects` container, partitioned by `/orgId` so projects are colocated by their
 owning organisation. The owning organisation identifier is stored as `orgId` in
-Cosmos documents.
+Cosmos documents. Project IDs are unique within an organisation, and single
+project read, update, and delete requests include both the organisation ID and
+project ID.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |

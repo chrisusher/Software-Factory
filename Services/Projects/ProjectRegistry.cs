@@ -8,7 +8,8 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
 {
     public Task<List<Project>> ListAsync(CancellationToken cancellationToken) => projects.ListAsync(cancellationToken);
 
-    public Task<Project?> FindAsync(string id, CancellationToken cancellationToken) => projects.FindAsync(id, cancellationToken);
+    public Task<Project?> FindAsync(string organisationId, string id, CancellationToken cancellationToken) =>
+        projects.FindAsync(organisationId, id, cancellationToken);
 
     public async Task<bool> TryCreateAsync(Project? project, CancellationToken cancellationToken)
     {
@@ -17,7 +18,7 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
             return false;
         }
 
-        if (await projects.FindAsync(project.Id, cancellationToken) is not null)
+        if (await projects.FindAsync(project.OrganisationId, project.Id, cancellationToken) is not null)
         {
             return false;
         }
@@ -25,9 +26,10 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
         return await projects.TryCreateAsync(project, cancellationToken);
     }
 
-    public async Task<bool?> TryUpdateAsync(string id, Project? project, CancellationToken cancellationToken)
+    public async Task<bool?> TryUpdateAsync(string organisationId, string id, Project? project, CancellationToken cancellationToken)
     {
-        if (!IsValid(project) || project!.Id != id || await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
+        if (!IsValid(project) || project!.OrganisationId != organisationId || project.Id != id ||
+            await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
         {
             return null;
         }
@@ -35,7 +37,8 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
         return await projects.TryUpdateAsync(project, cancellationToken);
     }
 
-    public Task<bool> TryDeleteAsync(string id, CancellationToken cancellationToken) => projects.TryDeleteAsync(id, cancellationToken);
+    public Task<bool> TryDeleteAsync(string organisationId, string id, CancellationToken cancellationToken) =>
+        projects.TryDeleteAsync(organisationId, id, cancellationToken);
 
     private static bool IsValid(Project? project) => project is not null &&
         project.Id is not null && ProjectIdPattern().IsMatch(project.Id) &&

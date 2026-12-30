@@ -9,10 +9,11 @@ public sealed class DeleteProject(ProjectRegistry registry)
 {
     [Function("DeleteProject")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "delete", Route = "projects/{id}")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "delete", Route = "projects/{organisationId}/{id}")] HttpRequestData request,
+        string organisationId,
         string id,
         CancellationToken cancellationToken) =>
-        await registry.TryDeleteAsync(id, cancellationToken)
+        await registry.TryDeleteAsync(organisationId, id, cancellationToken)
             ? HttpResponses.Empty(request, HttpStatusCode.NoContent)
             : HttpResponses.Empty(request, HttpStatusCode.NotFound);
 }

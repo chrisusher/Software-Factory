@@ -11,7 +11,8 @@ public sealed class UpdateProject(ProjectRegistry registry)
 {
     [Function("UpdateProject")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{id}")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{organisationId}/{id}")] HttpRequestData request,
+        string organisationId,
         string id,
         CancellationToken cancellationToken)
     {
@@ -29,7 +30,7 @@ public sealed class UpdateProject(ProjectRegistry registry)
             }, cancellationToken);
         }
 
-        var updated = await registry.TryUpdateAsync(id, project, cancellationToken);
+        var updated = await registry.TryUpdateAsync(organisationId, id, project, cancellationToken);
 
         return updated switch
         {

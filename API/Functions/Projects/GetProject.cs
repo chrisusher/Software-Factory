@@ -9,11 +9,12 @@ public sealed class GetProject(ProjectRegistry registry)
 {
     [Function("GetProject")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "projects/{id}")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "projects/{organisationId}/{id}")] HttpRequestData request,
+        string organisationId,
         string id,
         CancellationToken cancellationToken)
     {
-        var project = await registry.FindAsync(id, cancellationToken);
+        var project = await registry.FindAsync(organisationId, id, cancellationToken);
 
         return project is null
             ? HttpResponses.Empty(request, HttpStatusCode.NotFound)

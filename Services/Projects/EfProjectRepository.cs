@@ -12,8 +12,8 @@ public sealed class EfProjectRepository(DatabaseContext context) : IProjectRepos
     public Task<List<Project>> ListAsync(CancellationToken cancellationToken) =>
         context.Projects.AsNoTracking().ToListAsync(cancellationToken);
 
-    public Task<Project?> FindAsync(string id, CancellationToken cancellationToken) =>
-        context.Projects.AsNoTracking().SingleOrDefaultAsync(project => project.Id == id, cancellationToken);
+    public Task<Project?> FindAsync(string organisationId, string id, CancellationToken cancellationToken) =>
+        context.Projects.AsNoTracking().SingleOrDefaultAsync(project => project.OrganisationId == organisationId && project.Id == id, cancellationToken);
 
     public async Task<bool> TryCreateAsync(Project project, CancellationToken cancellationToken)
     {
@@ -37,14 +37,13 @@ public sealed class EfProjectRepository(DatabaseContext context) : IProjectRepos
 
     public async Task<bool> TryUpdateAsync(Project project, CancellationToken cancellationToken)
     {
-        var existing = await context.Projects.FindAsync([project.Id], cancellationToken);
+        var existing = await context.Projects.FindAsync([project.OrganisationId, project.Id], cancellationToken);
 
         if (existing is null)
         {
             return false;
         }
 
-        existing.OrganisationId = project.OrganisationId;
         existing.AzureDevOpsProjectName = project.AzureDevOpsProjectName;
         await context.SaveChangesAsync(cancellationToken);
         context.Entry(existing).State = EntityState.Detached;
@@ -52,9 +51,9 @@ public sealed class EfProjectRepository(DatabaseContext context) : IProjectRepos
         return true;
     }
 
-    public async Task<bool> TryDeleteAsync(string id, CancellationToken cancellationToken)
+    public async Task<bool> TryDeleteAsync(string organisationId, string id, CancellationToken cancellationToken)
     {
-        var existing = await context.Projects.FindAsync([id], cancellationToken);
+        var existing = await context.Projects.FindAsync([organisationId, id], cancellationToken);
 
         if (existing is null)
         {
