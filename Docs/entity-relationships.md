@@ -1,5 +1,24 @@
 # Entity relationships
 
+## Relationship diagram
+
+The Organisation to Repo hierarchy below captures the intended product model.
+Organisation is implemented by this PR; the remaining entities are tracked in
+their respective GitHub issues.
+
+```mermaid
+erDiagram
+    ORGANISATION ||--o{ USER : has
+    ORGANISATION ||--o{ PROJECT : owns
+    PROJECT ||--o{ FACTORY : contains
+    FACTORY ||--o{ AGENT : has
+    PROJECT ||--o{ REPO : contains
+
+    REPO {
+        string provider "ADO or GitHub"
+    }
+```
+
 ## Organisation
 
 An `Organisation` represents an Azure DevOps organisation that AI Factory can
