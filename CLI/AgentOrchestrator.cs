@@ -8,12 +8,6 @@ namespace CLI;
 
 internal sealed record AgentResult(AgentResultStatus Status, string Message, string? Target, string? Instructions = null, string? OutOfScope = null);
 
-internal enum AgentWorkflow
-{
-    Investigation,
-    Implementation
-}
-
 internal static class AgentOrchestrator
 {
     internal const int MaxHandoffs = 4;
