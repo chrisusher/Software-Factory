@@ -24,6 +24,9 @@ public sealed class EfFactoryRepository(DatabaseContext context) : IFactoryRepos
         return factory?.OrganisationId == organisationId ? factory : null;
     }
 
+    public Task<Factory?> FindByIdAsync(string id, CancellationToken cancellationToken) =>
+        context.Factories.AsNoTracking().FirstOrDefaultAsync(factory => factory.Id == id, cancellationToken);
+
     public async Task<bool> TryCreateAsync(Factory factory, CancellationToken cancellationToken)
     {
         context.Factories.Add(factory);

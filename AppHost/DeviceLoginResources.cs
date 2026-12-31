@@ -11,6 +11,7 @@ public static class DeviceLoginResources
         IResourceBuilder<AzureCosmosDBDatabaseResource> database)
     {
         database.AddContainer("agent-definitions", "/id", "AgentDefinitions");
+        database.AddContainer("agents", "/FactoryId", "Agents");
         database.AddContainer("device-sessions", "/id", "DeviceSessions");
         database.AddContainer("factories", "/ProjectId", "Factories");
         database.AddContainer("organisations", "/id", "Organisations");
