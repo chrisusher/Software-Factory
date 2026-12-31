@@ -84,7 +84,7 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task Create_DuplicateFactoryIdAcrossProjectPartitions_ReturnsConflict()
+    public async Task Create_RepeatedRequestedFactoryId_GeneratesDistinctIds()
     {
         await using (var seed = NewContext())
         {
@@ -117,8 +117,17 @@ public sealed partial class CosmosIntegrationTests
         const string first = "{\"id\":\"duplicate-factory\",\"organisationId\":\"team\",\"projectId\":\"project-1\",\"name\":\"Factory\"}";
         const string duplicate = "{\"id\":\"duplicate-factory\",\"organisationId\":\"other\",\"projectId\":\"project-2\",\"name\":\"Other Factory\"}";
 
-        Assert.That((await create.Run(FunctionTestResponses.Request(first), "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That((await create.Run(FunctionTestResponses.Request(duplicate), "project-2", default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var firstResponse = await create.Run(FunctionTestResponses.Request(first), "project-1", default);
+        var secondResponse = await create.Run(FunctionTestResponses.Request(duplicate), "project-2", default);
+        Assert.That(firstResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(secondResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var firstDocument = FunctionTestResponses.ReadJson(firstResponse);
+        using var secondDocument = FunctionTestResponses.ReadJson(secondResponse);
+        var firstId = firstDocument.RootElement.GetProperty("id").GetString();
+        var secondId = secondDocument.RootElement.GetProperty("id").GetString();
+        Assert.That(Guid.TryParseExact(firstId, "N", out _), Is.True);
+        Assert.That(Guid.TryParseExact(secondId, "N", out _), Is.True);
+        Assert.That(secondId, Is.Not.EqualTo(firstId));
     }
 
     [Test]
@@ -144,43 +153,47 @@ public sealed partial class CosmosIntegrationTests
             await seed.SaveChangesAsync();
         }
 
+        string staleFactoryId;
         await using (var factoryContext = NewContext())
         {
             var factories = new FactoryRegistry(new EfFactoryRepository(factoryContext), new EfProjectRepository(factoryContext));
-            Assert.That(await factories.TryCreateAsync(new Factory
+            var staleFactory = new Factory
             {
                 Id = "stale-factory",
                 OrganisationId = "team",
                 ProjectId = "project-1",
                 Name = "Original Factory"
-            }, default), Is.True);
+            };
+            Assert.That(await factories.TryCreateAsync(staleFactory, default), Is.True);
+            staleFactoryId = staleFactory.Id;
         }
 
         await using (var projectContext = NewContext())
         {
             var projects = new Services.Projects.ProjectRegistry(new EfProjectRepository(projectContext), new Services.Organisations.EfOrganisationRepository(projectContext));
             Assert.That(await projects.TryDeleteAsync("team", "project-1", default), Is.True);
-            Assert.That(await projects.TryCreateAsync(new Project
+            projectContext.Projects.Add(new Project
             {
                 Id = "project-1",
                 OrganisationId = "other",
                 AzureDevOpsProjectName = "Reused Project"
-            }, default), Is.True);
+            });
+            await projectContext.SaveChangesAsync();
         }
 
         await using var updateContext = NewContext();
         var registry = new FactoryRegistry(new EfFactoryRepository(updateContext), new EfProjectRepository(updateContext));
         var update = new UpdateFactory(registry);
         var response = await update.Run(FunctionTestResponses.Request(
-            "{\"id\":\"stale-factory\",\"organisationId\":\"other\",\"projectId\":\"project-1\",\"name\":\"Overwritten Factory\"}"),
-            "project-1", "other", "stale-factory", default);
+            $"{{\"id\":\"{staleFactoryId}\",\"organisationId\":\"other\",\"projectId\":\"project-1\",\"name\":\"Overwritten Factory\"}}"),
+            "project-1", "other", staleFactoryId, default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await registry.FindAsync("team", "project-1", "stale-factory", default))?.Name, Is.EqualTo("Original Factory"));
+        Assert.That((await registry.FindAsync("team", "project-1", staleFactoryId, default))?.Name, Is.EqualTo("Original Factory"));
     }
 
     [Test]
-    public async Task Project_DuplicateIdAcrossOrganisations_ReturnsConflict()
+    public async Task Project_RepeatedRequestedId_GeneratesDistinctIds()
     {
         await using (var seed = NewContext())
         {
@@ -200,12 +213,19 @@ public sealed partial class CosmosIntegrationTests
         var registry = new Services.Projects.ProjectRegistry(new EfProjectRepository(context), new Services.Organisations.EfOrganisationRepository(context));
         var create = new API.Functions.Projects.CreateProject(registry);
 
-        Assert.That((await create.Run(FunctionTestResponses.Request(
-            "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Project\"}"), default)).StatusCode,
-            Is.EqualTo(HttpStatusCode.Created));
-        Assert.That((await create.Run(FunctionTestResponses.Request(
-            "{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Other Project\"}"), default)).StatusCode,
-            Is.EqualTo(HttpStatusCode.Conflict));
+        var first = await create.Run(FunctionTestResponses.Request(
+            "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Project\"}"), default);
+        var second = await create.Run(FunctionTestResponses.Request(
+            "{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Other Project\"}"), default);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var firstDocument = FunctionTestResponses.ReadJson(first);
+        using var secondDocument = FunctionTestResponses.ReadJson(second);
+        var firstId = firstDocument.RootElement.GetProperty("id").GetString();
+        var secondId = secondDocument.RootElement.GetProperty("id").GetString();
+        Assert.That(Guid.TryParseExact(firstId, "N", out _), Is.True);
+        Assert.That(Guid.TryParseExact(secondId, "N", out _), Is.True);
+        Assert.That(secondId, Is.Not.EqualTo(firstId));
     }
 
     [Test]

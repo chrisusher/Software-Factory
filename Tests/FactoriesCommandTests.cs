@@ -66,7 +66,7 @@ public sealed class FactoriesCommandTests
         {
             Assert.That(handler.Body, Does.Contain("projectId"));
             Assert.That(handler.Body, Does.Contain("organisationId"));
-            Assert.That(handler.Body, Does.Contain("id"));
+            Assert.That(handler.Body, method == HttpMethodType.Post ? Does.Not.Contain("id") : Does.Contain("id"));
         }
     }
 
@@ -101,7 +101,8 @@ public sealed class FactoriesCommandTests
             return new HttpResponseMessage(expectedMethod == HttpMethodType.Delete ? HttpStatusCode.NoContent :
                 expectedMethod == HttpMethodType.Post ? HttpStatusCode.Created : HttpStatusCode.OK)
             {
-                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" : "{}", Encoding.UTF8, "application/json")
+                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" :
+                    expectedMethod == HttpMethodType.Post ? "{\"id\":\"generated-factory-id\"}" : "{}", Encoding.UTF8, "application/json")
             };
         }
     }

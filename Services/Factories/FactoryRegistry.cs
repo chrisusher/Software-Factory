@@ -11,8 +11,6 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
     public Task<Factory?> FindAsync(string organisationId, string projectId, string id, CancellationToken cancellationToken) =>
         factories.FindAsync(organisationId, projectId, id, cancellationToken);
 
-    public Task<bool> IdExistsAsync(string id, CancellationToken cancellationToken) => factories.IdExistsAsync(id, cancellationToken);
-
     public async Task<bool> TryCreateAsync(Factory? factory, CancellationToken cancellationToken)
     {
         if (factory is null)
@@ -20,17 +18,9 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(factory.Id))
-        {
-            factory.Id = Guid.NewGuid().ToString("N");
-        }
+        factory.Id = Guid.NewGuid().ToString("N");
 
         if (!IsValid(factory) || await projects.FindAsync(factory.OrganisationId, factory.ProjectId, cancellationToken) is null)
-        {
-            return false;
-        }
-
-        if (await factories.IdExistsAsync(factory.Id, cancellationToken))
         {
             return false;
         }

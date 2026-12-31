@@ -41,12 +41,10 @@ public sealed class CreateFactory(FactoryRegistry registry)
 
         if (!await registry.TryCreateAsync(factory, cancellationToken))
         {
-            var exists = await registry.IdExistsAsync(factory.Id, cancellationToken);
-
-            return await HttpResponses.JsonAsync(request, exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest,
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest,
                 new
                 {
-                    error = exists ? "Factory already exists." : "Factory or project reference is invalid."
+                    error = "Factory or project reference is invalid."
                 }, cancellationToken);
         }
 

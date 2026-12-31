@@ -30,7 +30,6 @@ internal static class FactoriesCommand
         };
         create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, result.GetValue(createProjectId), null, new Factory
         {
-            Id = Guid.NewGuid().ToString("N"),
             OrganisationId = result.GetValue(createOrganisationId)!,
             ProjectId = result.GetValue(createProjectId)!,
             Name = result.GetValue(createName)!
@@ -146,7 +145,14 @@ internal static class FactoriesCommand
 
             if (factory is not null)
             {
-                request.Content = JsonContent.Create(factory);
+                request.Content = method == HttpMethod.Post
+                    ? JsonContent.Create(new
+                    {
+                        factory.OrganisationId,
+                        factory.ProjectId,
+                        factory.Name
+                    })
+                    : JsonContent.Create(factory);
             }
 
             using var response = await client.SendAsync(request, cancellationToken);
@@ -182,7 +188,15 @@ internal static class FactoriesCommand
             }
             else
             {
-                Console.WriteLine($"{(method == HttpMethod.Post ? "Created" : "Updated")} factory '{factory!.Id}'.");
+                if (method == HttpMethod.Post)
+                {
+                    using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                    Console.WriteLine($"Created factory '{document.RootElement.GetProperty("id").GetString()}'.");
+                }
+                else
+                {
+                    Console.WriteLine($"Updated factory '{factory!.Id}'.");
+                }
             }
 
             return 0;

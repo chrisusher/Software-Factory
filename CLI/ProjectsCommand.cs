@@ -10,7 +10,6 @@ internal static class ProjectsCommand
 {
     public static Command Create(HttpMessageHandler? handler)
     {
-        var createId = new Argument<string>("id");
         var createOrganisationId = new Option<string>("--organisation-id")
         {
             Required = true
@@ -21,13 +20,11 @@ internal static class ProjectsCommand
         };
         var create = new Command("create", "Create an Azure DevOps project")
         {
-            createId,
             createOrganisationId,
             createName
         };
         create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, null, new Project
         {
-            Id = result.GetValue(createId)!,
             OrganisationId = result.GetValue(createOrganisationId)!,
             AzureDevOpsProjectName = result.GetValue(createName)!
         }, handler, token));
@@ -156,7 +153,15 @@ internal static class ProjectsCommand
             }
             else
             {
-                Console.WriteLine($"{(method == HttpMethod.Post ? "Created" : "Updated")} project '{project!.Id}'.");
+                if (method == HttpMethod.Post)
+                {
+                    using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                    Console.WriteLine($"Created project '{document.RootElement.GetProperty("id").GetString()}'.");
+                }
+                else
+                {
+                    Console.WriteLine($"Updated project '{project!.Id}'.");
+                }
             }
 
             return 0;

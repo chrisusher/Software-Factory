@@ -36,7 +36,7 @@ public sealed class ProjectsCommandTests
         }
     }
 
-    [TestCase("projects", "create", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory", HttpMethodType.Post, "api/projects", "CREATE")]
+    [TestCase("projects", "create", "--organisation-id", "team", "--azure-devops-project-name", "Factory", HttpMethodType.Post, "api/projects", "CREATE")]
     [TestCase("projects", "list", HttpMethodType.Get, "api/projects", "LIST")]
     [TestCase("projects", "get", "team", "project-1", HttpMethodType.Get, "api/organisations/team/projects/project-1", "READ")]
     [TestCase("projects", "update", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory Next", HttpMethodType.Put, "api/organisations/team/projects/project-1", "UPDATE")]
@@ -103,7 +103,8 @@ public sealed class ProjectsCommandTests
             return new HttpResponseMessage(expectedMethod == HttpMethodType.Delete ? HttpStatusCode.NoContent :
                 expectedMethod == HttpMethodType.Post ? HttpStatusCode.Created : HttpStatusCode.OK)
             {
-                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" : "{}", Encoding.UTF8, "application/json")
+                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" :
+                    expectedMethod == HttpMethodType.Post ? "{\"id\":\"generated-project-id\"}" : "{}", Encoding.UTF8, "application/json")
             };
         }
     }
