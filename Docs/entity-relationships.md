@@ -24,6 +24,7 @@ Organisation Functions and CLI to address an organisation.
 | `LoginToken` | `Tokens` | `/userId` | A token belongs to one account user. |
 | `AccountUser` | `Users` | `/id` | Belongs to one `Organisation` through `OrganisationId`; owns device login sessions and tokens. |
 | `Project` | `Projects` | `/OrganisationId` | Belongs to one `Organisation` through `OrganisationId`. |
+| `Factory` | `Factories` | `/ProjectId` | Belongs to one `Project`, identified by `OrganisationId` and `ProjectId`. |
 | `WorkItemProvider` | `WorkItemProviders` | `/id` | Identifies a configured work item provider. |
 | `WorkItemClaim` | `WorkItemClaims` | `/providerId` | Associates a work item with a provider and claim. |
 
@@ -59,3 +60,20 @@ delete requests include both the organisation ID and project ID.
 | `Id` | Stable AI Factory identifier for the project | `id` |
 | `OrganisationId` | Identifier of the owning organisation | `OrganisationId`; partition key |
 | `AzureDevOpsProjectName` | Project name in Azure DevOps | `AzureDevOpsProjectName` |
+
+## Factory
+
+A `Factory` represents a factory configured for one Azure DevOps project.
+`OrganisationId` and `ProjectId` together reference the owning `Project`, whose
+identity is scoped by its organisation. The registry checks that project on
+create and update. Factories are stored in their own `Factories` container,
+partitioned by `/ProjectId` so factories for a project share a logical
+partition. The Cosmos property name is `ProjectId`. Factory IDs are addressed
+with the organisation and project IDs so the project ownership is explicit.
+
+| Property | Meaning | Cosmos storage |
+| --- | --- | --- |
+| `Id` | Stable AI Factory identifier for the factory | `id` |
+| `OrganisationId` | Identifier of the organisation that owns the project | `OrganisationId` |
+| `ProjectId` | Identifier of the owning project | `ProjectId`; partition key |
+| `Name` | Factory display name | `Name` |

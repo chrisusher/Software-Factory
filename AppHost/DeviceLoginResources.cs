@@ -12,6 +12,7 @@ public static class DeviceLoginResources
     {
         database.AddContainer("agent-definitions", "/id", "AgentDefinitions");
         database.AddContainer("device-sessions", "/id", "DeviceSessions");
+        database.AddContainer("factories", "/ProjectId", "Factories");
         database.AddContainer("organisations", "/id", "Organisations");
         database.AddContainer("projects", "/OrganisationId", "Projects");
         database.AddContainer("tokens", "/userId", "Tokens");
