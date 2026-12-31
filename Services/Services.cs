@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Services.Agents;
 using Services.Authentication;
 using Services.Database;
+using Services.Factories;
 using Services.WorkItems;
 using Services.Organisations;
 using Services.Projects;
@@ -118,10 +119,12 @@ public static class Services
         services.AddScoped<WorkItemTriggerService>();
         services.AddScoped<AzureDevOpsWorkItemProvider>();
         services.AddScoped<IAgentDefinitionRepository, EfAgentDefinitionRepository>();
+        services.AddScoped<IFactoryRepository, EfFactoryRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
         services.AddScoped<IProjectRepository, EfProjectRepository>();
         services.AddScoped<IAccountUserRepository, EfAccountUserRepository>();
         services.AddScoped<AccountUserRegistry>();
+        services.AddScoped<FactoryRegistry>();
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<ProjectRegistry>();
         services.AddScoped<IAgentInstructionsStore>(serviceProvider =>

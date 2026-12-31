@@ -36,11 +36,11 @@ public sealed class ProjectsCommandTests
         }
     }
 
-    [TestCase("projects", "create", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory", HttpMethodType.Post, "api/projects", "CREATE")]
+    [TestCase("projects", "create", "--organisation-id", "team", "--azure-devops-project-name", "Factory", HttpMethodType.Post, "api/projects", "CREATE")]
     [TestCase("projects", "list", HttpMethodType.Get, "api/projects", "LIST")]
-    [TestCase("projects", "get", "team", "project-1", HttpMethodType.Get, "api/projects/team/project-1", "READ")]
-    [TestCase("projects", "update", "project-1", "--organisation-id", "team", "--azure-devops-project-name", "Factory Next", HttpMethodType.Put, "api/projects/team/project-1", "UPDATE")]
-    [TestCase("projects", "delete", "team", "project-1", HttpMethodType.Delete, "api/projects/team/project-1", "DELETE")]
+    [TestCase("projects", "get", "project-1", HttpMethodType.Get, "api/projects/project-1", "READ")]
+    [TestCase("projects", "update", "project-1", "--azure-devops-project-name", "Factory Next", HttpMethodType.Put, "api/projects/project-1", "UPDATE")]
+    [TestCase("projects", "delete", "project-1", HttpMethodType.Delete, "api/projects/project-1", "DELETE")]
     public async Task Command_ProjectOperation_SendsHttpRequest(params object[] values)
     {
         var method = (HttpMethodType)values[^3];
@@ -103,7 +103,8 @@ public sealed class ProjectsCommandTests
             return new HttpResponseMessage(expectedMethod == HttpMethodType.Delete ? HttpStatusCode.NoContent :
                 expectedMethod == HttpMethodType.Post ? HttpStatusCode.Created : HttpStatusCode.OK)
             {
-                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" : "{}", Encoding.UTF8, "application/json")
+                Content = new StringContent(expectedMethod == HttpMethodType.Get ? "[]" :
+                    expectedMethod == HttpMethodType.Post ? "{\"id\":\"generated-project-id\"}" : "{}", Encoding.UTF8, "application/json")
             };
         }
     }

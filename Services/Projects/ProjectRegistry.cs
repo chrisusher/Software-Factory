@@ -1,24 +1,25 @@
-using System.Text.RegularExpressions;
 using Shared.Interfaces;
 using Shared.Projects;
 
 namespace Services.Projects;
 
-public sealed partial class ProjectRegistry(IProjectRepository projects, IOrganisationRepository organisations)
+public sealed class ProjectRegistry(IProjectRepository projects, IOrganisationRepository organisations)
 {
     public Task<List<Project>> ListAsync(CancellationToken cancellationToken) => projects.ListAsync(cancellationToken);
 
-    public Task<Project?> FindAsync(string organisationId, string id, CancellationToken cancellationToken) =>
-        projects.FindAsync(organisationId, id, cancellationToken);
+    public Task<Project?> FindAsync(string id, CancellationToken cancellationToken) =>
+        projects.FindByIdAsync(id, cancellationToken);
 
     public async Task<bool> TryCreateAsync(Project? project, CancellationToken cancellationToken)
     {
-        if (!IsValid(project) || await organisations.FindAsync(project!.OrganisationId, cancellationToken) is null)
+        if (project is null)
         {
             return false;
         }
 
-        if (await projects.FindAsync(project.OrganisationId, project.Id, cancellationToken) is not null)
+        project.Id = Guid.NewGuid().ToString("N");
+
+        if (!IsValid(project) || await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
         {
             return false;
         }
@@ -26,25 +27,40 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
         return await projects.TryCreateAsync(project, cancellationToken);
     }
 
-    public async Task<bool?> TryUpdateAsync(string organisationId, string id, Project? project, CancellationToken cancellationToken)
+    public async Task<bool?> TryUpdateAsync(string id, Project? project, CancellationToken cancellationToken)
     {
-        if (!IsValid(project) || project!.OrganisationId != organisationId || project.Id != id ||
-            await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
+        if (project is null || project.Id != id || project.OrganisationId is null ||
+            string.IsNullOrWhiteSpace(project.AzureDevOpsProjectName))
         {
             return null;
         }
 
+        var existing = await projects.FindByIdAsync(id, cancellationToken);
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(project.OrganisationId) && project.OrganisationId != existing.OrganisationId)
+        {
+            return null;
+        }
+
+        project.OrganisationId = existing.OrganisationId;
+
         return await projects.TryUpdateAsync(project, cancellationToken);
     }
 
-    public Task<bool> TryDeleteAsync(string organisationId, string id, CancellationToken cancellationToken) =>
-        projects.TryDeleteAsync(organisationId, id, cancellationToken);
+    public async Task<bool> TryDeleteAsync(string id, CancellationToken cancellationToken)
+    {
+        var existing = await projects.FindByIdAsync(id, cancellationToken);
+
+        return existing is not null && await projects.TryDeleteAsync(existing.OrganisationId, id, cancellationToken);
+    }
 
     private static bool IsValid(Project? project) => project is not null &&
-        project.Id is not null && ProjectIdPattern().IsMatch(project.Id) &&
         !string.IsNullOrWhiteSpace(project.OrganisationId) &&
         !string.IsNullOrWhiteSpace(project.AzureDevOpsProjectName);
 
-    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9-]{0,63}\z")]
-    private static partial Regex ProjectIdPattern();
 }

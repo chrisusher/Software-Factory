@@ -46,6 +46,7 @@ internal static class LoginCommand
         {
             login,
             AgentsCommand.Create(handler),
+            FactoriesCommand.Create(handler),
             OrganisationsCommand.Create(handler),
             ProjectsCommand.Create(handler),
             UsersCommand.Create(handler),

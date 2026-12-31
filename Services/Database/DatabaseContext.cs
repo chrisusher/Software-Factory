@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Services.Authentication;
 using Services.WorkItems;
 using Shared.Agents;
+using Shared.Factories;
 using Shared.Organisations;
 using Shared.Projects;
 using Shared.Users;
@@ -20,6 +21,7 @@ public class DatabaseContext : DbContext
 
     public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
+    public DbSet<Factory> Factories => Set<Factory>();
     public DbSet<Organisation> Organisations => Set<Organisation>();
     public DbSet<Project> Projects => Set<Project>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
@@ -50,6 +52,17 @@ public class DatabaseContext : DbContext
         session.HasDefaultTimeToLive(600);
         session.Property(x => x.TimeToLiveSeconds).ToJsonProperty("ttl");
         session.Property(x => x.ETag).IsETagConcurrency();
+
+        var factory = modelBuilder.Entity<Factory>();
+        factory.ToContainer("Factories");
+        factory.HasNoDiscriminator();
+        factory.HasKey(x => new
+        {
+            x.ProjectId,
+            x.Id
+        });
+        factory.HasPartitionKey(x => x.ProjectId);
+        factory.Property(x => x.Id).ToJsonProperty("id");
 
         var organisation = modelBuilder.Entity<Organisation>();
         organisation.ToContainer("Organisations");

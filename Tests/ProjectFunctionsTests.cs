@@ -40,7 +40,11 @@ public sealed class ProjectFunctionsTests
         var delete = new DeleteProject(registry);
         const string initial = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}";
 
-        Assert.That((await create.Run(FunctionTestResponses.Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = await create.Run(FunctionTestResponses.Request(initial), default);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var createdDocument = FunctionTestResponses.ReadJson(created);
+        var projectId = createdDocument.RootElement.GetProperty("id").GetString()!;
+        Assert.That(Guid.TryParseExact(projectId, "N", out _), Is.True);
         using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
@@ -48,22 +52,23 @@ public sealed class ProjectFunctionsTests
             Assert.That(listed.RootElement[0].GetProperty("azureDevOpsProjectName").GetString(), Is.EqualTo("Factory"));
         }
 
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        const string moved = "{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}";
-        Assert.That((await update.Run(FunctionTestResponses.Request(moved), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        const string changed = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory Next\"}";
-        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        using (var updated = FunctionTestResponses.ReadJson(await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)))
+        Assert.That((await get.Run(FunctionTestResponses.Request(), projectId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var moved = $"{{\"id\":\"{projectId}\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}}";
+        Assert.That((await update.Run(FunctionTestResponses.Request(moved), projectId, default)).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var changed = $"{{\"id\":\"{projectId}\",\"azureDevOpsProjectName\":\"Factory Next\"}}";
+        Assert.That((await update.Run(FunctionTestResponses.Request(changed), projectId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using (var updated = FunctionTestResponses.ReadJson(await get.Run(FunctionTestResponses.Request(), projectId, default)))
         {
             Assert.That(updated.RootElement.GetProperty("azureDevOpsProjectName").GetString(), Is.EqualTo("Factory Next"));
+            Assert.That(updated.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("team"));
         }
 
-        Assert.That((await delete.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "team", "project-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await delete.Run(FunctionTestResponses.Request(), projectId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), projectId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
-    public async Task Create_SameProjectIdAcrossOrganisations_CreatesAndReadsBothProjects()
+    public async Task Create_RepeatedRequestedProjectId_GeneratesDistinctIds()
     {
         await using var context = new DatabaseContext(Options());
         context.Organisations.AddRange(
@@ -86,15 +91,13 @@ public sealed class ProjectFunctionsTests
 
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        using var teamProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "team", "project-1", default));
-        using var otherProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "other", "project-1", default));
-
-        Assert.That(teamProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("team"));
-        Assert.That(otherProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("other"));
+        using var firstDocument = FunctionTestResponses.ReadJson(first);
+        using var secondDocument = FunctionTestResponses.ReadJson(second);
+        Assert.That(secondDocument.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(firstDocument.RootElement.GetProperty("id").GetString()));
     }
 
     [Test]
-    public async Task Create_ProjectIdAlreadyUsedInOrganisation_ReturnsConflict()
+    public async Task Create_RepeatedRequestedProjectIdWithinOrganisation_GeneratesDistinctIds()
     {
         await using var context = new DatabaseContext(Options());
         context.Organisations.Add(new Organisation
@@ -107,11 +110,15 @@ public sealed class ProjectFunctionsTests
         var create = new CreateProject(registry);
         const string body = "{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}";
 
-        Assert.That((await create.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That((await create.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        var first = await create.Run(FunctionTestResponses.Request(body), default);
+        var second = await create.Run(FunctionTestResponses.Request(body), default);
+        Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var firstDocument = FunctionTestResponses.ReadJson(first);
+        using var secondDocument = FunctionTestResponses.ReadJson(second);
+        Assert.That(secondDocument.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(firstDocument.RootElement.GetProperty("id").GetString()));
     }
 
-    [TestCase("{\"id\":\"bad/id\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\"Factory\"}")]
     [TestCase("{\"id\":\"project-1\",\"organisationId\":\"missing\",\"azureDevOpsProjectName\":\"Factory\"}")]
     [TestCase("{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\" \"}")]
     public async Task Create_InvalidProject_ReturnsBadRequest(string body)
@@ -140,7 +147,7 @@ public sealed class ProjectFunctionsTests
         await context.SaveChangesAsync();
         var registry = new ProjectRegistry(new EfProjectRepository(context), new EfOrganisationRepository(context));
 
-        var response = await new UpdateProject(registry).Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":null,\"azureDevOpsProjectName\":\"Factory\"}"), "team", "project-1", default);
+        var response = await new UpdateProject(registry).Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":null,\"azureDevOpsProjectName\":\"Factory\"}"), "project-1", default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }

@@ -12,6 +12,9 @@ public sealed class EfProjectRepository(DatabaseContext context) : IProjectRepos
     public Task<List<Project>> ListAsync(CancellationToken cancellationToken) =>
         context.Projects.AsNoTracking().ToListAsync(cancellationToken);
 
+    public Task<Project?> FindByIdAsync(string id, CancellationToken cancellationToken) =>
+        context.Projects.AsNoTracking().SingleOrDefaultAsync(project => project.Id == id, cancellationToken);
+
     public Task<Project?> FindAsync(string organisationId, string id, CancellationToken cancellationToken) =>
         context.Projects.AsNoTracking().SingleOrDefaultAsync(project => project.OrganisationId == organisationId && project.Id == id, cancellationToken);
 

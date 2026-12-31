@@ -28,24 +28,22 @@ public sealed class CreateProject(ProjectRegistry registry)
             }, cancellationToken);
         }
 
-        if (project is null || string.IsNullOrWhiteSpace(project.Id) || string.IsNullOrWhiteSpace(project.OrganisationId) ||
+        if (project is null || string.IsNullOrWhiteSpace(project.OrganisationId) ||
             string.IsNullOrWhiteSpace(project.AzureDevOpsProjectName))
         {
             return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest,
                 new
                 {
-                    error = "Project ID, organisation ID, and Azure DevOps project name are required."
+                    error = "Organisation ID and Azure DevOps project name are required."
                 }, cancellationToken);
         }
 
         if (!await registry.TryCreateAsync(project, cancellationToken))
         {
-            var exists = await registry.FindAsync(project.OrganisationId, project.Id, cancellationToken) is not null;
-
-            return await HttpResponses.JsonAsync(request, exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest,
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest,
                 new
                 {
-                    error = exists ? "Project already exists." : "Project or organisation reference is invalid."
+                    error = "Project or organisation reference is invalid."
                 }, cancellationToken);
         }
 
