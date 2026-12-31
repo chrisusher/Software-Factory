@@ -51,7 +51,7 @@ public sealed class EfFactoryRepository(DatabaseContext context) : IFactoryRepos
     {
         var existing = await context.Factories.FindAsync([factory.ProjectId, factory.Id], cancellationToken);
 
-        if (existing is null)
+        if (existing is null || existing.OrganisationId != factory.OrganisationId)
         {
             return false;
         }

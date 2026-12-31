@@ -11,7 +11,7 @@ public sealed class UpdateProject(ProjectRegistry registry)
 {
     [Function("UpdateProject")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{organisationId}/{id}")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "organisations/{organisationId}/projects/{id}")] HttpRequestData request,
         string organisationId,
         string id,
         CancellationToken cancellationToken)

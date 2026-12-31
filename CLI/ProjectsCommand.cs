@@ -113,7 +113,8 @@ internal static class ProjectsCommand
             using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
             client.BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(30);
-            var path = id is null ? "api/projects" : $"api/projects/{Uri.EscapeDataString(organisationId!)}/{Uri.EscapeDataString(id)}";
+            var path = id is null ? "api/projects" :
+                $"api/organisations/{Uri.EscapeDataString(organisationId!)}/projects/{Uri.EscapeDataString(id)}";
             using var request = new HttpRequestMessage(method, path);
             request.Headers.Add("x-functions-key", key);
 

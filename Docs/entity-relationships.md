@@ -54,7 +54,8 @@ checks the organisation on create and update. Projects are stored in their own
 by their owning organisation. The Cosmos property name is `OrganisationId`.
 Project IDs are unique across the `Projects` container, even though the
 partition key is the owning organisation. Single-project read, update, and
-delete requests include both the organisation ID and project ID.
+delete requests use `/organisations/{organisationId}/projects/{id}` so they
+cannot collide with nested factory routes.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |

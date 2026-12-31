@@ -122,6 +122,64 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
+    public async Task Update_ReusedProjectIdAcrossOrganisations_DoesNotChangeStoredFactory()
+    {
+        await using (var seed = NewContext())
+        {
+            seed.Organisations.AddRange(new Organisation
+            {
+                Id = "team",
+                AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+            }, new Organisation
+            {
+                Id = "other",
+                AzureDevOpsOrganisationUrl = "https://dev.azure.com/other"
+            });
+            seed.Projects.Add(new Project
+            {
+                Id = "project-1",
+                OrganisationId = "team",
+                AzureDevOpsProjectName = "Project"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using (var factoryContext = NewContext())
+        {
+            var factories = new FactoryRegistry(new EfFactoryRepository(factoryContext), new EfProjectRepository(factoryContext));
+            Assert.That(await factories.TryCreateAsync(new Factory
+            {
+                Id = "stale-factory",
+                OrganisationId = "team",
+                ProjectId = "project-1",
+                Name = "Original Factory"
+            }, default), Is.True);
+        }
+
+        await using (var projectContext = NewContext())
+        {
+            var projects = new Services.Projects.ProjectRegistry(new EfProjectRepository(projectContext), new Services.Organisations.EfOrganisationRepository(projectContext));
+            Assert.That(await projects.TryDeleteAsync("team", "project-1", default), Is.True);
+            Assert.That(await projects.TryCreateAsync(new Project
+            {
+                Id = "project-1",
+                OrganisationId = "other",
+                AzureDevOpsProjectName = "Reused Project"
+            }, default), Is.True);
+        }
+
+        await using var updateContext = NewContext();
+        var registry = new FactoryRegistry(new EfFactoryRepository(updateContext), new EfProjectRepository(updateContext));
+        var update = new UpdateFactory(registry);
+        var response = await update.Run(FunctionTestResponses.Request(
+            "{\"id\":\"stale-factory\",\"organisationId\":\"other\",\"projectId\":\"project-1\",\"name\":\"Overwritten Factory\"}"),
+            "project-1", "other", "stale-factory", default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await registry.FindAsync("team", "project-1", "stale-factory", default))?.Name, Is.EqualTo("Original Factory"));
+    }
+
+    [Test]
     public async Task Project_DuplicateIdAcrossOrganisations_ReturnsConflict()
     {
         await using (var seed = NewContext())
