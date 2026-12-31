@@ -8,8 +8,12 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
 {
     public Task<List<Factory>> ListAsync(string projectId, CancellationToken cancellationToken) => factories.ListAsync(projectId, cancellationToken);
 
-    public Task<Factory?> FindAsync(string organisationId, string projectId, string id, CancellationToken cancellationToken) =>
-        factories.FindAsync(organisationId, projectId, id, cancellationToken);
+    public async Task<Factory?> FindAsync(string projectId, string id, CancellationToken cancellationToken)
+    {
+        var project = await projects.FindByIdAsync(projectId, cancellationToken);
+
+        return project is null ? null : await factories.FindAsync(project.OrganisationId, projectId, id, cancellationToken);
+    }
 
     public async Task<bool> TryCreateAsync(Factory? factory, CancellationToken cancellationToken)
     {
@@ -28,19 +32,39 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
         return await factories.TryCreateAsync(factory, cancellationToken);
     }
 
-    public async Task<bool?> TryUpdateAsync(string organisationId, string projectId, string id, Factory? factory, CancellationToken cancellationToken)
+    public async Task<bool?> TryUpdateAsync(string projectId, string id, Factory? factory, CancellationToken cancellationToken)
     {
-        if (!IsValid(factory) || factory!.OrganisationId != organisationId || factory.ProjectId != projectId || factory.Id != id ||
-            await projects.FindAsync(factory.OrganisationId, factory.ProjectId, cancellationToken) is null)
+        if (factory is null || factory.Id != id || factory.OrganisationId is null || factory.ProjectId is null ||
+            !FactoryIdPattern().IsMatch(factory.Id) || string.IsNullOrWhiteSpace(factory.Name))
         {
             return null;
         }
 
+        var project = await projects.FindByIdAsync(projectId, cancellationToken);
+
+        if (project is null)
+        {
+            return false;
+        }
+
+        if ((!string.IsNullOrWhiteSpace(factory.OrganisationId) && factory.OrganisationId != project.OrganisationId) ||
+            (!string.IsNullOrWhiteSpace(factory.ProjectId) && factory.ProjectId != projectId))
+        {
+            return null;
+        }
+
+        factory.OrganisationId = project.OrganisationId;
+        factory.ProjectId = projectId;
+
         return await factories.TryUpdateAsync(factory, cancellationToken);
     }
 
-    public Task<bool> TryDeleteAsync(string organisationId, string projectId, string id, CancellationToken cancellationToken) =>
-        factories.TryDeleteAsync(organisationId, projectId, id, cancellationToken);
+    public async Task<bool> TryDeleteAsync(string projectId, string id, CancellationToken cancellationToken)
+    {
+        var project = await projects.FindByIdAsync(projectId, cancellationToken);
+
+        return project is not null && await factories.TryDeleteAsync(project.OrganisationId, projectId, id, cancellationToken);
+    }
 
     private static bool IsValid(Factory? factory) => factory is not null &&
         factory.Id is not null && FactoryIdPattern().IsMatch(factory.Id) &&

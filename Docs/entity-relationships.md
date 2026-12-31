@@ -70,8 +70,9 @@ A `Factory` represents a factory configured for one Azure DevOps project.
 identity is scoped by its organisation. The registry checks that project on
 create and update. Factories are stored in their own `Factories` container,
 partitioned by `/ProjectId` so factories for a project share a logical
-partition. The Cosmos property name is `ProjectId`. Factory IDs are addressed
-with the organisation and project IDs so the project ownership is explicit.
+partition. The Cosmos property name is `ProjectId`. Factory item routes use
+the unique project ID and Factory ID. The project lookup provides the owning
+organisation for repository ownership checks.
 The API generates a GUID for every new factory, replacing any submitted ID.
 Organisations and users use `/id` as their partition key, so Cosmos rejects a
 duplicate ID in either container.

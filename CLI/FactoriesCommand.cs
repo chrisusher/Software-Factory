@@ -28,7 +28,7 @@ internal static class FactoriesCommand
             createProjectId,
             createName
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, result.GetValue(createProjectId), null, new Factory
+        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, result.GetValue(createProjectId), null, new Factory
         {
             OrganisationId = result.GetValue(createOrganisationId)!,
             ProjectId = result.GetValue(createProjectId)!,
@@ -41,25 +41,19 @@ internal static class FactoriesCommand
             listProjectId
         };
         list.SetAction(async (result, token) => await SendAsync("List", HttpMethod.Get,
-            null, result.GetValue(listProjectId), null, null, handler, token));
+            result.GetValue(listProjectId), null, null, handler, token));
 
-        var getOrganisationId = new Argument<string>("organisation-id");
         var getProjectId = new Argument<string>("project-id");
         var getId = new Argument<string>("id");
         var get = new Command("get", "Read a factory")
         {
-            getOrganisationId,
             getProjectId,
             getId
         };
         get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get,
-            result.GetValue(getOrganisationId), result.GetValue(getProjectId), result.GetValue(getId), null, handler, token));
+            result.GetValue(getProjectId), result.GetValue(getId), null, handler, token));
 
         var updateId = new Argument<string>("id");
-        var updateOrganisationId = new Option<string>("--organisation-id")
-        {
-            Required = true
-        };
         var updateProjectId = new Option<string>("--project-id")
         {
             Required = true
@@ -71,30 +65,26 @@ internal static class FactoriesCommand
         var update = new Command("update", "Update a factory")
         {
             updateId,
-            updateOrganisationId,
             updateProjectId,
             updateName
         };
         update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put,
-            result.GetValue(updateOrganisationId), result.GetValue(updateProjectId), result.GetValue(updateId), new Factory
+            result.GetValue(updateProjectId), result.GetValue(updateId), new Factory
             {
                 Id = result.GetValue(updateId)!,
-                OrganisationId = result.GetValue(updateOrganisationId)!,
                 ProjectId = result.GetValue(updateProjectId)!,
                 Name = result.GetValue(updateName)!
             }, handler, token));
 
-        var deleteOrganisationId = new Argument<string>("organisation-id");
         var deleteProjectId = new Argument<string>("project-id");
         var deleteId = new Argument<string>("id");
         var delete = new Command("delete", "Delete a factory")
         {
-            deleteOrganisationId,
             deleteProjectId,
             deleteId
         };
         delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete,
-            result.GetValue(deleteOrganisationId), result.GetValue(deleteProjectId), result.GetValue(deleteId), null, handler, token));
+            result.GetValue(deleteProjectId), result.GetValue(deleteId), null, handler, token));
 
         return new Command("factories", "Manage factories")
         {
@@ -106,7 +96,7 @@ internal static class FactoriesCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string? organisationId, string? projectId, string? id,
+    private static async Task<int> SendAsync(string operation, HttpMethod method, string? projectId, string? id,
         Factory? factory, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
         var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_FACTORY_KEY";
@@ -138,7 +128,7 @@ internal static class FactoriesCommand
 
             if (id is not null)
             {
-                path += $"/{Uri.EscapeDataString(organisationId!)}/{Uri.EscapeDataString(id)}";
+                path += $"/{Uri.EscapeDataString(id)}";
             }
             using var request = new HttpRequestMessage(method, path);
             request.Headers.Add("x-functions-key", key);

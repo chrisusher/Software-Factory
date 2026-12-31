@@ -75,12 +75,12 @@ public sealed partial class CosmosIntegrationTests
             Assert.That(listed.RootElement[0].GetProperty("organisationId").GetString(), Is.EqualTo("team"));
         }
 
-        Assert.That(await registry.FindAsync("team", "project-1", factoryId, default), Is.Not.Null);
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "project-1", "team", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var changed = $"{{\"id\":\"{factoryId}\",\"organisationId\":\"team\",\"projectId\":\"project-1\",\"name\":\"Factory Next\"}}";
-        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "project-1", "team", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await delete.Run(FunctionTestResponses.Request(), "project-1", "team", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "project-1", "team", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(await registry.FindAsync("project-1", factoryId, default), Is.Not.Null);
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "project-1", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var changed = $"{{\"id\":\"{factoryId}\",\"projectId\":\"project-1\",\"name\":\"Factory Next\"}}";
+        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "project-1", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await delete.Run(FunctionTestResponses.Request(), "project-1", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), "project-1", factoryId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
@@ -186,10 +186,11 @@ public sealed partial class CosmosIntegrationTests
         var update = new UpdateFactory(registry);
         var response = await update.Run(FunctionTestResponses.Request(
             $"{{\"id\":\"{staleFactoryId}\",\"organisationId\":\"other\",\"projectId\":\"project-1\",\"name\":\"Overwritten Factory\"}}"),
-            "project-1", "other", staleFactoryId, default);
+            "project-1", staleFactoryId, default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
-        Assert.That((await registry.FindAsync("team", "project-1", staleFactoryId, default))?.Name, Is.EqualTo("Original Factory"));
+        Assert.That((await new EfFactoryRepository(updateContext).FindAsync("team", "project-1", staleFactoryId, default))?.Name,
+            Is.EqualTo("Original Factory"));
     }
 
     [Test]
@@ -253,7 +254,7 @@ public sealed partial class CosmosIntegrationTests
 
         var response = await new UpdateFactory(registry).Run(
             FunctionTestResponses.Request("{\"id\":\"factory-1\",\"organisationId\":\"team\",\"projectId\":null,\"name\":\"Factory\"}"),
-            "project-1", "team", "factory-1", default);
+            "project-1", "factory-1", default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }

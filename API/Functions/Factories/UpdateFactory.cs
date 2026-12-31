@@ -11,9 +11,8 @@ public sealed class UpdateFactory(FactoryRegistry registry)
 {
     [Function("UpdateFactory")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{projectId}/factories/{organisationId}/{id}")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{projectId}/factories/{id}")] HttpRequestData request,
         string projectId,
-        string organisationId,
         string id,
         CancellationToken cancellationToken)
     {
@@ -31,7 +30,7 @@ public sealed class UpdateFactory(FactoryRegistry registry)
             }, cancellationToken);
         }
 
-        var updated = await registry.TryUpdateAsync(organisationId, projectId, id, factory, cancellationToken);
+        var updated = await registry.TryUpdateAsync(projectId, id, factory, cancellationToken);
 
         return updated switch
         {
