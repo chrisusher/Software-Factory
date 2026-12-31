@@ -11,9 +11,8 @@ public sealed class UpdateProject(ProjectRegistry registry)
 {
     [Function("UpdateProject")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "organisations/{organisationId}/projects/{id}")] HttpRequestData request,
-        string organisationId,
-        string id,
+        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{projectId}")] HttpRequestData request,
+        string projectId,
         CancellationToken cancellationToken)
     {
         Project? project;
@@ -30,7 +29,7 @@ public sealed class UpdateProject(ProjectRegistry registry)
             }, cancellationToken);
         }
 
-        var updated = await registry.TryUpdateAsync(organisationId, id, project, cancellationToken);
+        var updated = await registry.TryUpdateAsync(projectId, project, cancellationToken);
 
         return updated switch
         {
@@ -39,7 +38,7 @@ public sealed class UpdateProject(ProjectRegistry registry)
             null => await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest,
                 new
                 {
-                    error = "Project ID must match the route and the organisation and project name must be valid."
+                    error = "Project ID and organisation must match the stored project, and the project name must be valid."
                 }, cancellationToken)
         };
     }

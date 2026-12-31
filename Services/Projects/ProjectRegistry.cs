@@ -7,8 +7,8 @@ public sealed class ProjectRegistry(IProjectRepository projects, IOrganisationRe
 {
     public Task<List<Project>> ListAsync(CancellationToken cancellationToken) => projects.ListAsync(cancellationToken);
 
-    public Task<Project?> FindAsync(string organisationId, string id, CancellationToken cancellationToken) =>
-        projects.FindAsync(organisationId, id, cancellationToken);
+    public Task<Project?> FindAsync(string id, CancellationToken cancellationToken) =>
+        projects.FindByIdAsync(id, cancellationToken);
 
     public async Task<bool> TryCreateAsync(Project? project, CancellationToken cancellationToken)
     {
@@ -27,19 +27,37 @@ public sealed class ProjectRegistry(IProjectRepository projects, IOrganisationRe
         return await projects.TryCreateAsync(project, cancellationToken);
     }
 
-    public async Task<bool?> TryUpdateAsync(string organisationId, string id, Project? project, CancellationToken cancellationToken)
+    public async Task<bool?> TryUpdateAsync(string id, Project? project, CancellationToken cancellationToken)
     {
-        if (!IsValid(project) || project!.OrganisationId != organisationId || project.Id != id ||
-            await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
+        if (project is null || project.Id != id || project.OrganisationId is null ||
+            string.IsNullOrWhiteSpace(project.AzureDevOpsProjectName))
         {
             return null;
         }
 
+        var existing = await projects.FindByIdAsync(id, cancellationToken);
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(project.OrganisationId) && project.OrganisationId != existing.OrganisationId)
+        {
+            return null;
+        }
+
+        project.OrganisationId = existing.OrganisationId;
+
         return await projects.TryUpdateAsync(project, cancellationToken);
     }
 
-    public Task<bool> TryDeleteAsync(string organisationId, string id, CancellationToken cancellationToken) =>
-        projects.TryDeleteAsync(organisationId, id, cancellationToken);
+    public async Task<bool> TryDeleteAsync(string id, CancellationToken cancellationToken)
+    {
+        var existing = await projects.FindByIdAsync(id, cancellationToken);
+
+        return existing is not null && await projects.TryDeleteAsync(existing.OrganisationId, id, cancellationToken);
+    }
 
     private static bool IsValid(Project? project) => project is not null &&
         !string.IsNullOrWhiteSpace(project.OrganisationId) &&

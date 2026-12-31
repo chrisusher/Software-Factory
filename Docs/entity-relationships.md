@@ -53,9 +53,9 @@ checks the organisation on create and update. Projects are stored in their own
 `Projects` container, partitioned by `/OrganisationId` so projects are colocated
 by their owning organisation. The Cosmos property name is `OrganisationId`.
 The API generates a GUID for every new project, replacing any submitted ID.
-Single-project read, update, and delete requests use
-`/organisations/{organisationId}/projects/{id}` so they cannot collide with
-nested factory routes.
+Single-project read, update, and delete requests use `/projects/{id}`. The
+globally unique project ID identifies its owning organisation, which the
+repository resolves for Cosmos point reads and writes.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |

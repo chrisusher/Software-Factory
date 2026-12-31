@@ -171,7 +171,7 @@ public sealed partial class CosmosIntegrationTests
         await using (var projectContext = NewContext())
         {
             var projects = new Services.Projects.ProjectRegistry(new EfProjectRepository(projectContext), new Services.Organisations.EfOrganisationRepository(projectContext));
-            Assert.That(await projects.TryDeleteAsync("team", "project-1", default), Is.True);
+            Assert.That(await projects.TryDeleteAsync("project-1", default), Is.True);
             projectContext.Projects.Add(new Project
             {
                 Id = "project-1",
@@ -221,11 +221,15 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var firstDocument = FunctionTestResponses.ReadJson(first);
         using var secondDocument = FunctionTestResponses.ReadJson(second);
-        var firstId = firstDocument.RootElement.GetProperty("id").GetString();
-        var secondId = secondDocument.RootElement.GetProperty("id").GetString();
+        var firstId = firstDocument.RootElement.GetProperty("id").GetString()!;
+        var secondId = secondDocument.RootElement.GetProperty("id").GetString()!;
         Assert.That(Guid.TryParseExact(firstId, "N", out _), Is.True);
         Assert.That(Guid.TryParseExact(secondId, "N", out _), Is.True);
         Assert.That(secondId, Is.Not.EqualTo(firstId));
+
+        var get = new API.Functions.Projects.GetProject(registry);
+        using var fetched = FunctionTestResponses.ReadJson(await get.Run(FunctionTestResponses.Request(), firstId, default));
+        Assert.That(fetched.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("team"));
     }
 
     [Test]
