@@ -9,9 +9,9 @@ public sealed class GetFactory(FactoryRegistry registry)
 {
     [Function("GetFactory")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "factories/{organisationId}/{projectId}/{id}")] HttpRequestData request,
-        string organisationId,
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "projects/{projectId}/factories/{organisationId}/{id}")] HttpRequestData request,
         string projectId,
+        string organisationId,
         string id,
         CancellationToken cancellationToken)
     {

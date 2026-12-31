@@ -63,7 +63,7 @@ public sealed class ProjectFunctionsTests
     }
 
     [Test]
-    public async Task Create_SameProjectIdAcrossOrganisations_CreatesAndReadsBothProjects()
+    public async Task Create_DuplicateProjectIdAcrossOrganisations_ReturnsConflict()
     {
         await using var context = new DatabaseContext(Options());
         context.Organisations.AddRange(
@@ -85,12 +85,8 @@ public sealed class ProjectFunctionsTests
         var second = await create.Run(FunctionTestResponses.Request("{\"id\":\"project-1\",\"organisationId\":\"other\",\"azureDevOpsProjectName\":\"Factory\"}"), default);
 
         Assert.That(first.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-        using var teamProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "team", "project-1", default));
-        using var otherProject = FunctionTestResponses.ReadJson(await new GetProject(registry).Run(FunctionTestResponses.Request(), "other", "project-1", default));
-
-        Assert.That(teamProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("team"));
-        Assert.That(otherProject.RootElement.GetProperty("organisationId").GetString(), Is.EqualTo("other"));
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.That(await registry.FindAsync("other", "project-1", default), Is.Null);
     }
 
     [Test]

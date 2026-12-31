@@ -59,7 +59,6 @@ public class DatabaseContext : DbContext
         factory.HasKey(x => new
         {
             x.ProjectId,
-            x.OrganisationId,
             x.Id
         });
         factory.HasPartitionKey(x => x.ProjectId);

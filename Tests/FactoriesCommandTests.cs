@@ -34,11 +34,11 @@ public sealed class FactoriesCommandTests
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
     }
 
-    [TestCase("factories", "create", "factory-1", "--organisation-id", "team", "--project-id", "project-1", "--name", "Factory", HttpMethodType.Post, "api/factories", "CREATE")]
-    [TestCase("factories", "list", HttpMethodType.Get, "api/factories", "LIST")]
-    [TestCase("factories", "get", "team", "project-1", "factory-1", HttpMethodType.Get, "api/factories/team/project-1/factory-1", "READ")]
-    [TestCase("factories", "update", "factory-1", "--organisation-id", "team", "--project-id", "project-1", "--name", "Factory Next", HttpMethodType.Put, "api/factories/team/project-1/factory-1", "UPDATE")]
-    [TestCase("factories", "delete", "team", "project-1", "factory-1", HttpMethodType.Delete, "api/factories/team/project-1/factory-1", "DELETE")]
+    [TestCase("factories", "create", "--organisation-id", "team", "--project-id", "project-1", "--name", "Factory", HttpMethodType.Post, "api/projects/project-1/factories", "CREATE")]
+    [TestCase("factories", "list", "project-1", HttpMethodType.Get, "api/projects/project-1/factories", "LIST")]
+    [TestCase("factories", "get", "team", "project-1", "factory-1", HttpMethodType.Get, "api/projects/project-1/factories/team/factory-1", "READ")]
+    [TestCase("factories", "update", "factory-1", "--organisation-id", "team", "--project-id", "project-1", "--name", "Factory Next", HttpMethodType.Put, "api/projects/project-1/factories/team/factory-1", "UPDATE")]
+    [TestCase("factories", "delete", "team", "project-1", "factory-1", HttpMethodType.Delete, "api/projects/project-1/factories/team/factory-1", "DELETE")]
     public async Task Command_FactoryOperation_SendsHttpRequest(params object[] values)
     {
         var method = (HttpMethodType)values[^3];
@@ -66,6 +66,7 @@ public sealed class FactoriesCommandTests
         {
             Assert.That(handler.Body, Does.Contain("projectId"));
             Assert.That(handler.Body, Does.Contain("organisationId"));
+            Assert.That(handler.Body, Does.Contain("id"));
         }
     }
 

@@ -40,7 +40,7 @@ public sealed class CreateProject(ProjectRegistry registry)
 
         if (!await registry.TryCreateAsync(project, cancellationToken))
         {
-            var exists = await registry.FindAsync(project.OrganisationId, project.Id, cancellationToken) is not null;
+            var exists = await registry.IdExistsAsync(project.Id, cancellationToken);
 
             return await HttpResponses.JsonAsync(request, exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest,
                 new

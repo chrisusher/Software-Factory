@@ -11,9 +11,9 @@ public sealed class UpdateFactory(FactoryRegistry registry)
 {
     [Function("UpdateFactory")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "factories/{organisationId}/{projectId}/{id}")] HttpRequestData request,
-        string organisationId,
+        [HttpTrigger(AuthorizationLevel.Function, "put", Route = "projects/{projectId}/factories/{organisationId}/{id}")] HttpRequestData request,
         string projectId,
+        string organisationId,
         string id,
         CancellationToken cancellationToken)
     {

@@ -9,9 +9,9 @@ public sealed class DeleteFactory(FactoryRegistry registry)
 {
     [Function("DeleteFactory")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "delete", Route = "factories/{organisationId}/{projectId}/{id}")] HttpRequestData request,
-        string organisationId,
+        [HttpTrigger(AuthorizationLevel.Function, "delete", Route = "projects/{projectId}/factories/{organisationId}/{id}")] HttpRequestData request,
         string projectId,
+        string organisationId,
         string id,
         CancellationToken cancellationToken) =>
         await registry.TryDeleteAsync(organisationId, projectId, id, cancellationToken)

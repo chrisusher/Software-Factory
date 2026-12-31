@@ -11,7 +11,8 @@ public sealed class CreateFactory(FactoryRegistry registry)
 {
     [Function("CreateFactory")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "post", Route = "factories")] HttpRequestData request,
+        [HttpTrigger(AuthorizationLevel.Function, "post", Route = "projects/{projectId}/factories")] HttpRequestData request,
+        string projectId,
         CancellationToken cancellationToken)
     {
         Factory? factory;
@@ -28,19 +29,19 @@ public sealed class CreateFactory(FactoryRegistry registry)
             }, cancellationToken);
         }
 
-        if (factory is null || string.IsNullOrWhiteSpace(factory.Id) || string.IsNullOrWhiteSpace(factory.OrganisationId) ||
+        if (factory is null || factory.ProjectId != projectId || string.IsNullOrWhiteSpace(factory.OrganisationId) ||
             string.IsNullOrWhiteSpace(factory.ProjectId) || string.IsNullOrWhiteSpace(factory.Name))
         {
             return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest,
                 new
                 {
-                    error = "Factory ID, organisation ID, project ID, and name are required."
+                    error = "Factory organisation ID, project ID, and name are required and project ID must match the route."
                 }, cancellationToken);
         }
 
         if (!await registry.TryCreateAsync(factory, cancellationToken))
         {
-            var exists = await registry.FindAsync(factory.OrganisationId, factory.ProjectId, factory.Id, cancellationToken) is not null;
+            var exists = await registry.IdExistsAsync(factory.Id, cancellationToken);
 
             return await HttpResponses.JsonAsync(request, exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest,
                 new

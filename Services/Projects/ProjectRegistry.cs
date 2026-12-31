@@ -18,13 +18,15 @@ public sealed partial class ProjectRegistry(IProjectRepository projects, IOrgani
             return false;
         }
 
-        if (await projects.FindAsync(project.OrganisationId, project.Id, cancellationToken) is not null)
+        if (await projects.IdExistsAsync(project.Id, cancellationToken))
         {
             return false;
         }
 
         return await projects.TryCreateAsync(project, cancellationToken);
     }
+
+    public Task<bool> IdExistsAsync(string id, CancellationToken cancellationToken) => projects.IdExistsAsync(id, cancellationToken);
 
     public async Task<bool?> TryUpdateAsync(string organisationId, string id, Project? project, CancellationToken cancellationToken)
     {

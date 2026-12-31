@@ -10,7 +10,6 @@ internal static class FactoriesCommand
 {
     public static Command Create(HttpMessageHandler? handler)
     {
-        var createId = new Argument<string>("id");
         var createOrganisationId = new Option<string>("--organisation-id")
         {
             Required = true
@@ -25,21 +24,25 @@ internal static class FactoriesCommand
         };
         var create = new Command("create", "Create a factory")
         {
-            createId,
             createOrganisationId,
             createProjectId,
             createName
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, null, null, new Factory
+        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, result.GetValue(createProjectId), null, new Factory
         {
-            Id = result.GetValue(createId)!,
+            Id = Guid.NewGuid().ToString("N"),
             OrganisationId = result.GetValue(createOrganisationId)!,
             ProjectId = result.GetValue(createProjectId)!,
             Name = result.GetValue(createName)!
         }, handler, token));
 
-        var list = new Command("list", "List factories");
-        list.SetAction(async (_, token) => await SendAsync("List", HttpMethod.Get, null, null, null, null, handler, token));
+        var listProjectId = new Argument<string>("project-id");
+        var list = new Command("list", "List factories")
+        {
+            listProjectId
+        };
+        list.SetAction(async (result, token) => await SendAsync("List", HttpMethod.Get,
+            null, result.GetValue(listProjectId), null, null, handler, token));
 
         var getOrganisationId = new Argument<string>("organisation-id");
         var getProjectId = new Argument<string>("project-id");
@@ -132,8 +135,12 @@ internal static class FactoriesCommand
             using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
             client.BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(30);
-            var path = id is null ? "api/factories" :
-                $"api/factories/{Uri.EscapeDataString(organisationId!)}/{Uri.EscapeDataString(projectId!)}/{Uri.EscapeDataString(id)}";
+            var path = $"api/projects/{Uri.EscapeDataString(projectId!)}/factories";
+
+            if (id is not null)
+            {
+                path += $"/{Uri.EscapeDataString(organisationId!)}/{Uri.EscapeDataString(id)}";
+            }
             using var request = new HttpRequestMessage(method, path);
             request.Headers.Add("x-functions-key", key);
 

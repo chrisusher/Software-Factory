@@ -6,19 +6,31 @@ namespace Services.Factories;
 
 public sealed partial class FactoryRegistry(IFactoryRepository factories, IProjectRepository projects)
 {
-    public Task<List<Factory>> ListAsync(CancellationToken cancellationToken) => factories.ListAsync(cancellationToken);
+    public Task<List<Factory>> ListAsync(string projectId, CancellationToken cancellationToken) => factories.ListAsync(projectId, cancellationToken);
 
     public Task<Factory?> FindAsync(string organisationId, string projectId, string id, CancellationToken cancellationToken) =>
         factories.FindAsync(organisationId, projectId, id, cancellationToken);
 
+    public Task<bool> IdExistsAsync(string id, CancellationToken cancellationToken) => factories.IdExistsAsync(id, cancellationToken);
+
     public async Task<bool> TryCreateAsync(Factory? factory, CancellationToken cancellationToken)
     {
-        if (!IsValid(factory) || await projects.FindAsync(factory!.OrganisationId, factory.ProjectId, cancellationToken) is null)
+        if (factory is null)
         {
             return false;
         }
 
-        if (await factories.FindAsync(factory.OrganisationId, factory.ProjectId, factory.Id, cancellationToken) is not null)
+        if (string.IsNullOrWhiteSpace(factory.Id))
+        {
+            factory.Id = Guid.NewGuid().ToString("N");
+        }
+
+        if (!IsValid(factory) || await projects.FindAsync(factory.OrganisationId, factory.ProjectId, cancellationToken) is null)
+        {
+            return false;
+        }
+
+        if (await factories.IdExistsAsync(factory.Id, cancellationToken))
         {
             return false;
         }
