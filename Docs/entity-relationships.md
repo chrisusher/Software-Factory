@@ -26,6 +26,7 @@ Organisation Functions and CLI to address an organisation.
 | `AccountUser` | `Users` | `/id` | Belongs to one `Organisation` through `OrganisationId`; owns device login sessions and tokens. |
 | `Project` | `Projects` | `/OrganisationId` | Belongs to one `Organisation` through `OrganisationId`. |
 | `Factory` | `Factories` | `/ProjectId` | Belongs to one `Project`, identified by `OrganisationId` and `ProjectId`. |
+| `Repo` | `Repos` | `/ProjectId` | Belongs to one `Project`; `Provider` is `ADO` or `GitHub`. |
 | `WorkItemProvider` | `WorkItemProviders` | `/id` | Identifies a configured work item provider. |
 | `WorkItemClaim` | `WorkItemClaims` | `/providerId` | Associates a work item with a provider and claim. |
 
@@ -84,6 +85,22 @@ duplicate ID in either container.
 | `OrganisationId` | Identifier of the organisation that owns the project | `OrganisationId` |
 | `ProjectId` | Identifier of the owning project | `ProjectId`; partition key |
 | `Name` | Factory display name | `Name` |
+
+## Repo
+
+A `Repo` represents a source repository configured for one Project. `ProjectId`
+references the owning project's stable identifier. Repos are stored in their own
+`Repos` Cosmos container, partitioned by `/ProjectId` and identified by the
+composite key `(ProjectId, Id)`. The `Provider` enum is constrained to `ADO` or
+`GitHub`; JSON uses those string values. Repo Functions and CLI commands use
+`/projects/{projectId}/repos` and `/projects/{projectId}/repos/{id}` so every
+operation is scoped to its project. The API generates a GUID for each new repo.
+
+| Property | Meaning | Cosmos storage |
+| --- | --- | --- |
+| `Id` | Stable AI Factory identifier for the repo | `id` |
+| `ProjectId` | Identifier of the owning project | `ProjectId`; partition key |
+| `Provider` | Source repository provider (`ADO` or `GitHub`) | `Provider` |
 
 ## Agent
 
