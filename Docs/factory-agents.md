@@ -7,7 +7,7 @@ exists and does not allow an update to move an agent to another factory.
 
 | Request | Function | Success |
 | --- | --- | --- |
-| `GET /api/factories/{factoryId}/agents` | `ListFactoryAgents` | `200 OK` with an array |
+| `GET /api/projects/{projectId}/factories/{factoryId}/agents` | `ListFactoryAgents` | `200 OK` with an array; `404 Not Found` when the factory is outside the project |
 | `POST /api/factories/{factoryId}/agents` | `CreateFactoryAgent` | `201 Created` with the generated agent |
 | `GET /api/factories/{factoryId}/agents/{id}` | `GetFactoryAgent` | `200 OK` with the agent |
 | `PUT /api/factories/{factoryId}/agents/{id}` | `UpdateFactoryAgent` | `200 OK` with the updated agent |
@@ -21,7 +21,7 @@ The CLI calls the Functions API and does not connect to Cosmos DB.
 
 ```sh
 aifactory factory-agents create factory-id --name "Build agent"
-aifactory factory-agents list factory-id
+aifactory factory-agents list project-id factory-id
 aifactory factory-agents get factory-id agent-id
 aifactory factory-agents update agent-id --factory-id factory-id --name "Build agent v2"
 aifactory factory-agents delete factory-id agent-id

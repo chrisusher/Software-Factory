@@ -47,11 +47,14 @@ public sealed partial class CosmosIntegrationTests
             Assert.That(document.RootElement.GetProperty("Name").GetString(), Is.EqualTo("Builder"));
         }
 
-        using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), "factory-1", default)))
+        using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), "project-1", "factory-1", default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
             Assert.That(listed.RootElement[0].GetProperty("factoryId").GetString(), Is.EqualTo("factory-1"));
         }
+
+        Assert.That((await list.Run(FunctionTestResponses.Request(), "another-project", "factory-1", default)).StatusCode,
+            Is.EqualTo(HttpStatusCode.NotFound));
 
         Assert.That((await get.Run(FunctionTestResponses.Request(), "factory-1", id, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var changed = $"{{\"id\":\"{id}\",\"factoryId\":\"factory-1\",\"name\":\"Builder Next\"}}";

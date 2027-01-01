@@ -29,12 +29,15 @@ internal static class FactoryAgentsCommand
                 Name = result.GetValue(createName)!
             }, handler, token));
 
+        var listProjectId = new Argument<string>("project-id");
         var listFactoryId = new Argument<string>("factory-id");
         var list = new Command("list", "List agents for a factory")
         {
+            listProjectId,
             listFactoryId
         };
-        list.SetAction(async (result, token) => await SendAsync(CliRequestOperation.List, result.GetValue(listFactoryId)!, null, null, handler, token));
+        list.SetAction(async (result, token) => await SendAsync(CliRequestOperation.List, result.GetValue(listFactoryId)!, null, null, handler, token,
+            result.GetValue(listProjectId)!));
 
         var getFactoryId = new Argument<string>("factory-id");
         var getId = new Argument<string>("id");
@@ -91,7 +94,7 @@ internal static class FactoryAgentsCommand
     }
 
     private static async Task<int> SendAsync(CliRequestOperation operation, string factoryId, string? id,
-        Agent? agent, HttpMessageHandler? handler, CancellationToken cancellationToken)
+        Agent? agent, HttpMessageHandler? handler, CancellationToken cancellationToken, string? projectId = null)
     {
         var keyName = operation.GetFunctionKeyName(CliRequestResource.FactoryAgent);
         var method = operation.GetHttpMethod();
@@ -119,7 +122,9 @@ internal static class FactoryAgentsCommand
             using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
             client.BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(30);
-            var path = $"api/factories/{Uri.EscapeDataString(factoryId)}/agents";
+            var path = operation == CliRequestOperation.List
+                ? $"api/projects/{Uri.EscapeDataString(projectId!)}/factories/{Uri.EscapeDataString(factoryId)}/agents"
+                : $"api/factories/{Uri.EscapeDataString(factoryId)}/agents";
 
             if (id is not null)
             {
