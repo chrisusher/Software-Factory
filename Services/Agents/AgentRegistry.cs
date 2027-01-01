@@ -1,13 +1,13 @@
-using System.Text.RegularExpressions;
 using Shared.Agents;
 using Shared.Enums;
 using Shared.Interfaces;
+using Shared.Identifiers;
 
 namespace Services.Agents;
 
 public sealed record AgentCreationResult(AgentCreationStatus Status, string? Error = null);
 
-public sealed partial class AgentRegistry(IAgentDefinitionRepository repository, IAgentInstructionsStore instructionsStore)
+public sealed class AgentRegistry(IAgentDefinitionRepository repository, IAgentInstructionsStore instructionsStore)
 {
     private const string PlannerId = "planner";
     private const string ImplementerId = "implementer";
@@ -52,6 +52,11 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
 
     public async Task<AgentCreationResult> CreateAsync(AgentDefinition? definition, CancellationToken cancellationToken)
     {
+        if (definition is not null)
+        {
+            definition.Id = EntityIds.Create();
+        }
+
         var validationError = Validate(definition);
 
         if (definition is null || validationError is not null)
@@ -106,12 +111,7 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
 
     private static string? Validate(AgentDefinition? definition)
     {
-        if (definition?.Id is null || !AgentIdPattern().IsMatch(definition.Id))
-        {
-            return "Agent ID must be 1 to 64 characters, start with a lowercase letter or digit, and contain only lowercase letters, digits, or hyphens.";
-        }
-
-        if (string.IsNullOrWhiteSpace(definition.Description) || string.IsNullOrWhiteSpace(definition.Instructions))
+        if (definition is null || string.IsNullOrWhiteSpace(definition.Description) || string.IsNullOrWhiteSpace(definition.Instructions))
         {
             return "Description and instructions are required.";
         }
@@ -121,15 +121,9 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
             return "Workspace access mode must be 'read-only' or 'workspace-write'.";
         }
 
-        if (definition.AllowedHandoffTargets is null ||
-            definition.AllowedHandoffTargets.Any(target => target is null || !AgentIdPattern().IsMatch(target)))
+        if (definition.AllowedHandoffTargets is null || definition.AllowedHandoffTargets.Any(string.IsNullOrWhiteSpace))
         {
             return "Allowed handoff targets must be an array of valid agent IDs.";
-        }
-
-        if (definition.AllowedHandoffTargets.Contains(definition.Id, StringComparer.Ordinal))
-        {
-            return "An agent cannot hand off to itself.";
         }
 
         if (definition.AllowedHandoffTargets.Distinct(StringComparer.Ordinal).Count() != definition.AllowedHandoffTargets.Length)
@@ -145,6 +139,4 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
     private static AgentCreationResult Duplicate(string id) =>
         new(AgentCreationStatus.Duplicate, $"Agent '{id}' already exists.");
 
-    [GeneratedRegex(@"\A[a-z0-9][a-z0-9-]{0,63}\z")]
-    private static partial Regex AgentIdPattern();
 }

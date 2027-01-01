@@ -15,7 +15,6 @@ Send a JSON object to create a definition.
 
 ```json
 {
-  "id": "reviewer",
   "description": "Review changes against the work item.",
   "instructions": "Inspect the diff and flag gaps in behavior or coverage.",
   "workspaceAccessMode": "read-only",
@@ -23,7 +22,7 @@ Send a JSON object to create a definition.
 }
 ```
 
-IDs are 1 to 64 characters. They start with a lowercase ASCII letter or digit and can also contain hyphens. Description and instructions must contain text. Workspace access must be `read-only` or `workspace-write`. Handoff targets default to an empty array. Each target must be a distinct existing agent ID, and an agent cannot target itself.
+The API assigns each new agent an eight-character lowercase alphanumeric ID and ignores any submitted `id`. Description and instructions must contain text. Workspace access must be `read-only` or `workspace-write`. Handoff targets default to an empty array. Each target must be a distinct existing agent ID.
 
 Invalid requests, including unknown handoff targets, return `400 Bad Request`. Duplicate IDs return `409 Conflict`. Both responses include an `error` string.
 
@@ -33,8 +32,8 @@ Set `AIFACTORY_API_URL` to the API base URL (defaults to `http://localhost:7071/
 
 ```sh
 aifactory agents list
-aifactory agents create reviewer --description "Review changes" \
+aifactory agents create --description "Review changes" \
   --instructions-file ./reviewer.md --access read-only --handoff-to implementer
 ```
 
-Repeat `--handoff-to` for multiple targets. The list shows each ID, access mode, and description. The registry validates IDs and handoff targets. The file contents are uploaded by the registry API to Blob Storage; the CLI does not need storage credentials.
+Repeat `--handoff-to` for multiple targets. Create prints the generated ID, and list shows each ID, access mode, and description. The registry validates handoff targets. The file contents are uploaded by the registry API to Blob Storage; the CLI does not need storage credentials.

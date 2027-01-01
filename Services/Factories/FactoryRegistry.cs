@@ -1,11 +1,10 @@
-using System.Text.RegularExpressions;
 using Shared.Factories;
 using Shared.Interfaces;
 using Shared.Identifiers;
 
 namespace Services.Factories;
 
-public sealed partial class FactoryRegistry(IFactoryRepository factories, IProjectRepository projects)
+public sealed class FactoryRegistry(IFactoryRepository factories, IProjectRepository projects)
 {
     public Task<List<Factory>> ListAsync(string projectId, CancellationToken cancellationToken) => factories.ListAsync(projectId, cancellationToken);
 
@@ -36,7 +35,7 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
     public async Task<bool?> TryUpdateAsync(string projectId, string id, Factory? factory, CancellationToken cancellationToken)
     {
         if (factory is null || factory.Id != id || factory.OrganisationId is null || factory.ProjectId is null ||
-            !EntityIdPattern().IsMatch(factory.Id) || string.IsNullOrWhiteSpace(factory.Name))
+            string.IsNullOrWhiteSpace(factory.Name))
         {
             return null;
         }
@@ -68,11 +67,9 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
     }
 
     private static bool IsValid(Factory? factory) => factory is not null &&
-        factory.Id is not null && EntityIdPattern().IsMatch(factory.Id) &&
+        factory.Id is not null &&
         !string.IsNullOrWhiteSpace(factory.OrganisationId) &&
         !string.IsNullOrWhiteSpace(factory.ProjectId) &&
         !string.IsNullOrWhiteSpace(factory.Name);
 
-    [GeneratedRegex(@"\A[a-zA-Z0-9]{8}\z")]
-    private static partial Regex EntityIdPattern();
 }

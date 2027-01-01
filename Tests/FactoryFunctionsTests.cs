@@ -131,6 +131,41 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
+    public async Task Update_ExistingLongFactoryId_RemainsSupported()
+    {
+        const string existingId = "0123456789abcdef0123456789abcdef";
+        await using var context = NewContext();
+        context.Organisations.Add(new Organisation
+        {
+            Id = "team",
+            AzureDevOpsOrganisationUrl = "https://dev.azure.com/team"
+        });
+        context.Projects.Add(new Project
+        {
+            Id = "project-1",
+            OrganisationId = "team",
+            AzureDevOpsProjectName = "Project"
+        });
+        context.Factories.Add(new Factory
+        {
+            Id = existingId,
+            OrganisationId = "team",
+            ProjectId = "project-1",
+            Name = "Existing Factory"
+        });
+        await context.SaveChangesAsync();
+        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context));
+        var update = new UpdateFactory(registry);
+
+        var response = await update.Run(FunctionTestResponses.Request(
+            $"{{\"id\":\"{existingId}\",\"projectId\":\"project-1\",\"name\":\"Updated Factory\"}}"),
+            "project-1", existingId, default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await registry.FindAsync("project-1", existingId, default))?.Name, Is.EqualTo("Updated Factory"));
+    }
+
+    [Test]
     public async Task Update_ReusedProjectIdAcrossOrganisations_DoesNotChangeStoredFactory()
     {
         await using (var seed = NewContext())

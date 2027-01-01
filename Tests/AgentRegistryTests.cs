@@ -36,17 +36,31 @@ public sealed partial class CosmosIntegrationTests
     public async Task List_StoredDefinitions_ReturnsBuiltInsAndStoredDefinitions()
     {
         var store = new MemoryInstructionsStore();
+        var customAgentId = string.Empty;
         await using (var context = NewContext())
         {
             var functions = CreateFunctions(context, store);
             var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             using var body = ReadJson(created);
-            Assert.That(body.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
+            customAgentId = body.RootElement.GetProperty("id").GetString()!;
+            Assert.That(customAgentId, Does.Match("\\A[a-z0-9]{8}\\z"));
+            Assert.That(customAgentId, Is.Not.EqualTo("reviewer"));
             var saved = await context.AgentDefinitions.SingleAsync();
             Assert.That(saved.Instructions, Is.Empty);
-            Assert.That(saved.InstructionsBlobPath, Does.StartWith("reviewer/"));
+            Assert.That(saved.Id, Is.EqualTo(customAgentId));
+            Assert.That(saved.InstructionsBlobPath, Does.StartWith($"{customAgentId}/"));
             Assert.That(store.Items[saved.InstructionsBlobPath!], Is.EqualTo("Inspect the diff.\nCheck the tests."));
+
+            var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
+            payload["id"] = "qa";
+            payload["allowedHandoffTargets"] = new JsonArray("implementer");
+            var second = await functions.Create(CreateRequest(payload.ToJsonString()), default);
+            Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            using var secondBody = ReadJson(second);
+            Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Does.Match("\\A[a-z0-9]{8}\\z"));
+            Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo("qa"));
+            Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(customAgentId));
         }
 
         await using var readContext = NewContext();
@@ -57,22 +71,17 @@ public sealed partial class CosmosIntegrationTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(agents.Keys, Is.EquivalentTo(new[] { "planner", "implementer", "reviewer" }));
+            Assert.That(agents.Keys.Count, Is.EqualTo(4));
             Assert.That(agents["planner"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
             Assert.That(agents["planner"].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
             Assert.That(agents["implementer"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("workspace-write"));
             Assert.That(agents["implementer"].GetProperty("allowedHandoffTargets").GetArrayLength(), Is.Zero);
-            Assert.That(agents["reviewer"].GetProperty("description").GetString(), Is.EqualTo("Review the changes"));
-            Assert.That(agents["reviewer"].GetProperty("instructions").GetString(), Is.EqualTo("Inspect the diff.\nCheck the tests."));
-            Assert.That(agents["reviewer"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
-            Assert.That(agents["reviewer"].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
+            var customAgent = agents[customAgentId];
+            Assert.That(customAgent.GetProperty("id").GetString(), Does.Match("\\A[a-z0-9]{8}\\z"));
+            Assert.That(customAgent.GetProperty("instructions").GetString(), Is.EqualTo("Inspect the diff.\nCheck the tests."));
+            Assert.That(customAgent.GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
+            Assert.That(customAgent.GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
         });
-
-        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
-        payload["id"] = "qa";
-        payload["allowedHandoffTargets"] = new JsonArray("reviewer");
-        var handoffToCustomAgent = await CreateFunctions(readContext, store).Create(CreateRequest(payload.ToJsonString()), default);
-        Assert.That(handoffToCustomAgent.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
     [TestCase(null)]
@@ -106,15 +115,11 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
     }
 
-    [TestCase("id", "\"Planner\"", "Agent ID")]
-    [TestCase("id", "\"review/er\"", "Agent ID")]
-    [TestCase("id", "null", "Agent ID")]
     [TestCase("description", "\"\"", "Description and instructions")]
     [TestCase("instructions", "\"   \"", "Description and instructions")]
     [TestCase("workspaceAccessMode", "\"full-access\"", "Workspace access mode")]
     [TestCase("allowedHandoffTargets", "null", "array of valid agent IDs")]
     [TestCase("allowedHandoffTargets", "[null]", "array of valid agent IDs")]
-    [TestCase("allowedHandoffTargets", "[\"reviewer\"]", "cannot hand off to itself")]
     [TestCase("allowedHandoffTargets", "[\"implementer\", \"implementer\"]", "must be unique")]
     [TestCase("allowedHandoffTargets", "[\"missing\"]", "Unknown handoff target 'missing'")]
     public async Task Create_InvalidDefinitions_ReturnsBadRequest(string property, string value, string error)
@@ -145,24 +150,20 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
     }
 
-    [TestCase("planner")]
-    [TestCase("implementer")]
-    [TestCase("reviewer")]
-    public async Task Create_DuplicateIds_ReturnsConflict(string id)
+    public async Task Create_RepeatedRequestedIds_GeneratesDistinctIds()
     {
         await using var context = NewContext();
         var functions = CreateFunctions(context);
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
-        payload["id"] = id;
-        payload["description"] = "Replacement description";
-        payload.Remove("allowedHandoffTargets");
-        var duplicate = await functions.Create(CreateRequest(payload.ToJsonString()), default);
-
-        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That((await context.AgentDefinitions.SingleAsync()).Description, Is.EqualTo("Review the changes"));
+        var second = await functions.Create(CreateRequest(AgentDefinitionJson), default);
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var firstBody = ReadJson(created);
+        using var secondBody = ReadJson(second);
+        Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Does.Match("\\A[a-z0-9]{8}\\z"));
+        Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(firstBody.RootElement.GetProperty("id").GetString()));
+        Assert.That(await context.AgentDefinitions.CountAsync(), Is.EqualTo(2));
     }
 
     [Test]

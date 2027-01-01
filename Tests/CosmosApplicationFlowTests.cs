@@ -330,27 +330,33 @@ public sealed partial class CosmosIntegrationTests
     public async Task AgentFunctions_PersistedDefinitions_CreatesListsAndValidatesAgents()
     {
         var store = new InstructionsStore();
+        string reviewerId;
         await using (var context = NewContext())
         {
             var functions = AgentFunctions(context, store);
             var created = await functions.Create(Request(Definition("reviewer", ["implementer"])), default);
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            reviewerId = ReadResponse<AgentDefinition>(created).Id;
             var duplicate = await functions.Create(Request(Definition("reviewer", [])), default);
-            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(ReadResponse<AgentDefinition>(duplicate).Id, Is.Not.EqualTo(reviewerId));
             var invalid = await functions.Create(Request(Definition("bad", ["missing"])), default);
             Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         }
         await using (var context = NewContext())
         {
             var functions = AgentFunctions(context, store);
-            Assert.That((await functions.Create(Request(Definition("qa", ["reviewer"])), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            var qaResponse = await functions.Create(Request(Definition("qa", [reviewerId])), default);
+            Assert.That(qaResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            var qaId = ReadResponse<AgentDefinition>(qaResponse).Id;
             var list = ReadResponse<AgentDefinition[]>(await functions.List(Request(new
             {
             }), default));
-            Assert.That(list.Select(agent => agent.Id), Is.EquivalentTo(new[] { "planner", "implementer", "reviewer", "qa" }));
-            Assert.That(list.Single(agent => agent.Id == "reviewer").Instructions, Is.EqualTo("Inspect changes"));
+            Assert.That(list, Has.Length.EqualTo(5));
+            Assert.That(list.Select(agent => agent.Id), Does.Contain(reviewerId).And.Contain(qaId));
+            Assert.That(list.Single(agent => agent.Id == reviewerId).Instructions, Is.EqualTo("Inspect changes"));
             var documents = await context.AgentDefinitions.AsNoTracking().ToListAsync();
-            Assert.That(documents, Has.Count.EqualTo(2));
+            Assert.That(documents, Has.Count.EqualTo(3));
             Assert.That(documents.All(agent => agent.Instructions.Length == 0 && store.Items.ContainsKey(agent.InstructionsBlobPath!)), Is.True);
         }
     }
@@ -364,13 +370,14 @@ public sealed partial class CosmosIntegrationTests
         var first = new AgentRegistry(new EfAgentDefinitionRepository(firstContext), store);
         var second = new AgentRegistry(new EfAgentDefinitionRepository(secondContext), store);
         var results = await Task.WhenAll(first.CreateAsync(Definition("reviewer", []), default), second.CreateAsync(Definition("reviewer", []), default));
-        Assert.That(results.Select(result => result.Status), Is.EquivalentTo(new[] { AgentCreationStatus.Created, AgentCreationStatus.Duplicate }));
+        Assert.That(results.Select(result => result.Status), Is.All.EqualTo(AgentCreationStatus.Created));
         await using var readContext = NewContext();
-        var document = await readContext.AgentDefinitions.AsNoTracking().SingleAsync();
-        Assert.That(store.Items.Count, Is.EqualTo(1));
-        Assert.That(store.Items.ContainsKey(document.InstructionsBlobPath!), Is.True);
+        var documents = await readContext.AgentDefinitions.AsNoTracking().ToListAsync();
+        Assert.That(documents, Has.Count.EqualTo(2));
+        Assert.That(store.Items.Count, Is.EqualTo(2));
+        Assert.That(documents.All(document => store.Items.ContainsKey(document.InstructionsBlobPath!)), Is.True);
         var listed = await new AgentRegistry(new EfAgentDefinitionRepository(readContext), store).ListAsync(default);
-        Assert.That(listed.Single(agent => agent.Id == "reviewer").Instructions, Is.EqualTo("Inspect changes"));
+        Assert.That(listed.Count(agent => agent.Instructions == "Inspect changes"), Is.EqualTo(2));
     }
 
     [Test]

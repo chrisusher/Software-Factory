@@ -21,7 +21,7 @@ Azure DevOps URL and must use the returned ID for later requests.
 
 | Entity | Container | Partition key | Relationships |
 | --- | --- | --- | --- |
-| `AgentDefinition` | `AgentDefinitions` | `/id` | Allowed handoff targets refer to other agent-definition identifiers. |
+| `AgentDefinition` | `AgentDefinitions` | `/id` | New definitions receive an eight-character alphanumeric ID; allowed handoff targets refer to these identifiers. |
 | `Agent` | `Agents` | `/FactoryId` | Belongs to one `Factory`, identified by `FactoryId` and `Id`. |
 | `DeviceLoginSession` | `DeviceSessions` | `/id` | A session belongs to an account user and expires after ten minutes. |
 | `LoginToken` | `Tokens` | `/userId` | A token belongs to one account user. |

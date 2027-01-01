@@ -13,7 +13,6 @@ internal static class AgentsCommand
 
     public static Command Create(HttpMessageHandler? handler)
     {
-        var id = new Argument<string>("id");
         var description = new Option<string>("--description")
         {
             Required = true
@@ -33,14 +32,13 @@ internal static class AgentsCommand
         };
         var create = new Command("create", "Create an agent from an instructions file")
         {
-            id,
             description,
             instructions,
             access,
             handoff
         };
         create.SetAction(async (result, cancellationToken) => await CreateAsync(
-            result.GetValue(id)!, result.GetValue(description)!, result.GetValue(instructions)!,
+            result.GetValue(description)!, result.GetValue(instructions)!,
             result.GetValue(access)!, result.GetValue(handoff) ?? [], handler, cancellationToken));
 
         var list = new Command("list", "List registered agents");
@@ -53,7 +51,7 @@ internal static class AgentsCommand
         };
     }
 
-    private static async Task<int> CreateAsync(string id, string description, string path, string access, string[] handoff, HttpMessageHandler? handler, CancellationToken cancellationToken)
+    private static async Task<int> CreateAsync(string description, string path, string access, string[] handoff, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
         string instructions;
 
@@ -70,7 +68,6 @@ internal static class AgentsCommand
 
         var definition = new AgentDefinition
         {
-            Id = id,
             Description = description,
             Instructions = instructions,
             WorkspaceAccessMode = access,
@@ -148,7 +145,9 @@ internal static class AgentsCommand
             }
             else
             {
-                Console.WriteLine($"Created agent '{definition.Id}'.");
+                var created = await response.Content.ReadFromJsonAsync<AgentDefinition>(cancellationToken: cancellationToken)
+                    ?? throw new JsonException("The registry returned an empty response.");
+                Console.WriteLine($"Created agent '{created.Id}'.");
             }
 
             return 0;

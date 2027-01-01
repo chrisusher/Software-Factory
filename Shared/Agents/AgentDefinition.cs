@@ -7,7 +7,7 @@ public sealed class AgentDefinition
     public const string ReadOnly = "read-only";
     public const string WorkspaceWrite = "workspace-write";
 
-    public string Id { get; init; } = string.Empty;
+    public string Id { get; set; } = string.Empty;
     public string Description { get; init; } = string.Empty;
     public string Instructions { get; init; } = string.Empty;
     [JsonIgnore]
