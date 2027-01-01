@@ -21,7 +21,6 @@ Azure DevOps URL and must use the returned ID for later requests.
 
 | Entity | Container | Partition key | Relationships |
 | --- | --- | --- | --- |
-| `AgentDefinition` | `AgentDefinitions` | `/id` | Allowed handoff targets refer to other agent-definition identifiers. |
 | `Agent` | `Agents` | `/FactoryId` | Belongs to one `Factory`, identified by `FactoryId` and `Id`. |
 | `DeviceLoginSession` | `DeviceSessions` | `/id` | A session belongs to an account user and expires after ten minutes. |
 | `LoginToken` | `Tokens` | `/userId` | A token belongs to one account user. |
@@ -110,18 +109,11 @@ alphanumeric ID for each new repo.
 
 ## Agent
 
-An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of
-an existing `Factory`; the registry validates that reference on create, update,
-and delete. Agents are stored in their own `Agents` container, partitioned by
-`/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The
-API generates an eight-character alphanumeric ID for every new agent. Agent routes are nested under the
-factory: `/factories/{factoryId}/agents` and
-`/factories/{factoryId}/agents/{id}`. This entity is distinct from
-`AgentDefinition`, which stores reusable workflow configuration in the
-`AgentDefinitions` container.
+An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of an existing `Factory`; the registry validates that reference on create, update, and delete. Agents are stored in their own `Agents` container, partitioned by `/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The API generates an eight-character alphanumeric record ID for each agent and stores its optional `DefinitionId` reference to a reusable Blob definition. Agent routes are nested under the factory: `/factories/{factoryId}/agents` and `/factories/{factoryId}/agents/{id}`. This entity is distinct from `AgentDefinition`, which stores reusable workflow configuration as a Markdown blob in the private `agent-definitions` Blob Storage container. It is not a Cosmos entity.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |
-| `Id` | Stable AI Factory identifier for the agent | `id` |
+| `Id` | Eight-character Factory agent record ID | `id` |
 | `FactoryId` | Identifier of the owning factory | `FactoryId`; partition key |
+| `DefinitionId` | Optional ID of the reusable Blob definition represented by this roster entry | `DefinitionId` |
 | `Name` | Agent display name | `Name` |

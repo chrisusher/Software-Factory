@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Shared.Agents;
 using Shared.Factories;
 using Shared.Interfaces;
 using Shared.Identifiers;
@@ -30,7 +31,12 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
             return false;
         }
 
-        return await factories.TryCreateAsync(factory, cancellationToken);
+        if (!await factories.TryCreateAsync(factory, cancellationToken))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     public async Task<bool?> TryUpdateAsync(string projectId, string id, Factory? factory, CancellationToken cancellationToken)

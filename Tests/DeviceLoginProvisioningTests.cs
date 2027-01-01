@@ -21,7 +21,6 @@ public sealed class DeviceLoginProvisioningTests
         var sessions = Regex.Match(template, @"(?ms)^resource device_sessions\s.*?(?=^resource\s|^output\s|\z)").Value;
         var providers = Regex.Match(template, @"(?ms)^resource work_item_providers\s.*?(?=^resource\s|^output\s|\z)").Value;
         var claims = Regex.Match(template, @"(?ms)^resource work_item_claims\s.*?(?=^resource\s|^output\s|\z)").Value;
-        var agents = Regex.Match(template, @"(?ms)^resource agent_definitions\s.*?(?=^resource\s|^output\s|\z)").Value;
         var factoryAgents = Regex.Match(template, @"(?ms)^resource agents\s.*?(?=^resource\s|^output\s|\z)").Value;
         var users = Regex.Match(template, @"(?ms)^resource users\s.*?(?=^resource\s|^output\s|\z)").Value;
         var organisations = Regex.Match(template, @"(?ms)^resource organisations\s.*?(?=^resource\s|^output\s|\z)").Value;
@@ -30,6 +29,7 @@ public sealed class DeviceLoginProvisioningTests
         var repos = Regex.Match(template, @"(?ms)^resource repos\s.*?(?=^resource\s|^output\s|\z)").Value;
         Assert.Multiple(() =>
         {
+            Assert.That(template, Does.Not.Contain("AgentDefinitions"));
             Assert.That(users, Does.Contain("'Users'"));
             Assert.That(users, Does.Contain("'/id'"));
             Assert.That(tokens, Does.Contain("'Tokens'"));
@@ -42,8 +42,6 @@ public sealed class DeviceLoginProvisioningTests
             Assert.That(providers, Does.Contain("'/id'"));
             Assert.That(claims, Does.Contain("'WorkItemClaims'"));
             Assert.That(claims, Does.Contain("'/providerId'"));
-            Assert.That(agents, Does.Contain("'AgentDefinitions'"));
-            Assert.That(agents, Does.Contain("'/id'"));
             Assert.That(factoryAgents, Does.Contain("'Agents'"));
             Assert.That(factoryAgents, Does.Contain("'/FactoryId'"));
             Assert.That(organisations, Does.Contain("'Organisations'"));
