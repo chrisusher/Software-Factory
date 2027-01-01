@@ -49,7 +49,7 @@ public sealed class OrganisationsCommandTests
         stdout.Dispose();
     }
 
-    [TestCase("organisations", "create", "team", "--azure-devops-url", "https://dev.azure.com/team", HttpMethodType.Post, "api/organisations", "CREATE")]
+    [TestCase("organisations", "create", "--azure-devops-url", "https://dev.azure.com/team", HttpMethodType.Post, "api/organisations", "CREATE")]
     [TestCase("organisations", "list", HttpMethodType.Get, "api/organisations", "LIST")]
     [TestCase("organisations", "get", "team", HttpMethodType.Get, "api/organisations/team", "READ")]
     [TestCase("organisations", "update", "team", "--azure-devops-url", "https://dev.azure.com/new", HttpMethodType.Put, "api/organisations/team", "UPDATE")]

@@ -1,4 +1,5 @@
 using Shared.Interfaces;
+using Shared.Identifiers;
 using Shared.Projects;
 
 namespace Services.Projects;
@@ -17,7 +18,7 @@ public sealed class ProjectRegistry(IProjectRepository projects, IOrganisationRe
             return false;
         }
 
-        project.Id = Guid.NewGuid().ToString("N");
+        project.Id = EntityIds.Create();
 
         if (!IsValid(project) || await organisations.FindAsync(project.OrganisationId, cancellationToken) is null)
         {

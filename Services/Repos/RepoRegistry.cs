@@ -1,5 +1,6 @@
 using Shared.Enums;
 using Shared.Interfaces;
+using Shared.Identifiers;
 using Shared.Repos;
 
 namespace Services.Repos;
@@ -22,7 +23,7 @@ public sealed class RepoRegistry(IRepoRepository repos, IProjectRepository proje
             return false;
         }
 
-        repo.Id = Guid.NewGuid().ToString("N");
+        repo.Id = EntityIds.Create();
         repo.ProjectId = projectId;
 
         return await repos.TryCreateAsync(repo, cancellationToken);
