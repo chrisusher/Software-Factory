@@ -3,13 +3,14 @@ name: Deploy DEV
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: deploy-dev-${{ github.ref }}
+  group: deploy-dev
   cancel-in-progress: false
 
 jobs:
