@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Shared.Agents;
-using Shared.Enums;
 using Shared.Factories;
 using Shared.Interfaces;
 
@@ -41,14 +40,12 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
             new Agent
             {
                 FactoryId = factory.Id,
-                Name = "Cosmos",
-                Kind = AgentKind.Cosmos
+                Name = "Cosmos"
             },
             new Agent
             {
                 FactoryId = factory.Id,
-                Name = "Blob Storage",
-                Kind = AgentKind.BlobStorage
+                Name = "Blob Storage"
             }
         };
         var createdAgents = new List<Agent>();

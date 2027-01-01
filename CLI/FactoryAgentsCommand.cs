@@ -16,24 +16,17 @@ internal static class FactoryAgentsCommand
         {
             Required = true
         };
-        var createKind = new Option<string>("--kind")
-        {
-            Description = "Agent kind: custom, cosmos, or blob-storage (default: custom)."
-        };
-        createKind.AcceptOnlyFromAmong("custom", "cosmos", "blob-storage");
         var create = new Command("create", "Create an agent for a factory")
         {
             createFactoryId,
-            createName,
-            createKind
+            createName
         };
         create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create,
             result.GetValue(createFactoryId)!, null,
             new Agent
             {
                 FactoryId = result.GetValue(createFactoryId)!,
-                Name = result.GetValue(createName)!,
-                Kind = ParseKind(result.GetValue(createKind))
+                Name = result.GetValue(createName)!
             }, handler, token));
 
         var listFactoryId = new Argument<string>("factory-id");
@@ -188,13 +181,6 @@ internal static class FactoryAgentsCommand
         }
     }
 
-    private static AgentKind ParseKind(string? kind) => kind switch
-    {
-        "cosmos" => AgentKind.Cosmos,
-        "blob-storage" => AgentKind.BlobStorage,
-        _ => AgentKind.Custom
-    };
-
     private static void Print(JsonElement agent) =>
-        Console.WriteLine($"{agent.GetProperty("id").GetString()}\t{agent.GetProperty("factoryId").GetString()}\t{agent.GetProperty("kind").GetString()}\t{agent.GetProperty("name").GetString()}");
+        Console.WriteLine($"{agent.GetProperty("id").GetString()}\t{agent.GetProperty("factoryId").GetString()}\t{agent.GetProperty("name").GetString()}");
 }

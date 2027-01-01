@@ -20,7 +20,6 @@ public class DatabaseContext : DbContext
     {
     }
 
-    public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
     public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<Factory> Factories => Set<Factory>();
@@ -36,17 +35,6 @@ public class DatabaseContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        var agent = modelBuilder.Entity<AgentDefinition>();
-        agent.ToContainer("AgentDefinitions");
-        agent.HasNoDiscriminator();
-        agent.HasKey(x => x.Id);
-        agent.HasPartitionKey(x => x.Id);
-        agent.Property(x => x.Id).ToJsonProperty("id");
-        agent.Property(x => x.Description).ToJsonProperty("description");
-        agent.Ignore(x => x.Instructions);
-        agent.Property(x => x.WorkspaceAccessMode).ToJsonProperty("workspaceAccessMode");
-        agent.PrimitiveCollection(x => x.AllowedHandoffTargets).ToJsonProperty("allowedHandoffTargets");
-
         var factoryAgent = modelBuilder.Entity<Agent>();
         factoryAgent.ToContainer("Agents");
         factoryAgent.HasNoDiscriminator();
@@ -57,7 +45,6 @@ public class DatabaseContext : DbContext
         });
         factoryAgent.HasPartitionKey(x => x.FactoryId);
         factoryAgent.Property(x => x.Id).ToJsonProperty("id");
-        factoryAgent.Property(x => x.Kind).HasConversion<string>();
 
         var session = modelBuilder.Entity<DeviceLoginSession>();
         session.ToContainer("DeviceSessions");

@@ -1,14 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Functions.Agents;
-using Microsoft.Azure.Cosmos;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Moq;
@@ -20,7 +19,8 @@ using Shared.Interfaces;
 
 namespace Tests;
 
-public sealed partial class CosmosIntegrationTests
+[TestFixture]
+public sealed class AgentRegistryTests
 {
     private const string AgentDefinitionJson = """
         {
@@ -33,24 +33,17 @@ public sealed partial class CosmosIntegrationTests
         """;
 
     [Test]
-    public async Task List_StoredDefinitions_ReturnsBuiltInsAndStoredDefinitions()
+    public async Task List_StoredDefinitions_ReturnsBuiltInsAndBlobDefinitions()
     {
-        var store = new MemoryInstructionsStore();
-        await using (var context = NewContext())
-        {
-            var functions = CreateFunctions(context, store);
-            var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
-            Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            using var body = ReadJson(created);
-            Assert.That(body.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
-            var saved = await context.AgentDefinitions.SingleAsync();
-            Assert.That(saved.Instructions, Is.Empty);
-            Assert.That(saved.InstructionsBlobPath, Does.StartWith("reviewer/"));
-            Assert.That(store.Items[saved.InstructionsBlobPath!], Is.EqualTo("Inspect the diff.\nCheck the tests."));
-        }
+        var repository = new MemoryAgentDefinitionRepository();
+        var functions = CreateFunctions(repository);
+        var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var createdBody = ReadJson(created);
+        Assert.That(createdBody.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
+        Assert.That(repository.Items["reviewer"].Instructions, Is.EqualTo("Inspect the diff.\nCheck the tests."));
 
-        await using var readContext = NewContext();
-        var response = await CreateFunctions(readContext, store).List(CreateRequest(), default);
+        var response = await functions.List(CreateRequest(), default);
         using var document = ReadJson(response);
         var agents = document.RootElement.EnumerateArray().ToDictionary(agent => agent.GetProperty("id").GetString()!);
 
@@ -71,39 +64,17 @@ public sealed partial class CosmosIntegrationTests
         var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload["id"] = "qa";
         payload["allowedHandoffTargets"] = new JsonArray("reviewer");
-        var handoffToCustomAgent = await CreateFunctions(readContext, store).Create(CreateRequest(payload.ToJsonString()), default);
+        var handoffToCustomAgent = await functions.Create(CreateRequest(payload.ToJsonString()), default);
         Assert.That(handoffToCustomAgent.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
-    [TestCase(null)]
-    [TestCase("")]
-    [TestCase("   ")]
-    public async Task List_MissingBlobPath_RejectsStoredAgent(string? blobPath)
-    {
-        await using var context = NewContext();
-        context.AgentDefinitions.Add(new AgentDefinition
-        {
-            Id = "reviewer",
-            Description = "Review changes",
-            Instructions = "Inline instructions are not used",
-            InstructionsBlobPath = blobPath,
-            WorkspaceAccessMode = AgentDefinition.ReadOnly
-        });
-        await context.SaveChangesAsync();
-        var error = Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await CreateFunctions(context).List(CreateRequest(), default));
-        Assert.That(error!.Message, Does.Contain("reviewer").And.Contain("instructions blob path"));
-    }
-
     [Test]
-    public async Task Create_BlobUploadFails_DoesNotSaveDocument()
+    public async Task Create_BlobDefinitionWriteFails_PropagatesStorageError()
     {
-        await using var context = NewContext();
-        var store = new Mock<IAgentInstructionsStore>();
-        store.Setup(x => x.WriteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("Storage unavailable"));
-        Assert.ThrowsAsync<IOException>(async () => await CreateFunctions(context, store.Object).Create(CreateRequest(AgentDefinitionJson), default));
-        Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
+        var repository = new FailingAgentDefinitionRepository();
+
+        Assert.ThrowsAsync<IOException>(async () =>
+            await CreateFunctions(repository).Create(CreateRequest(AgentDefinitionJson), default));
     }
 
     [TestCase("id", "\"Planner\"", "Agent ID")]
@@ -119,10 +90,10 @@ public sealed partial class CosmosIntegrationTests
     [TestCase("allowedHandoffTargets", "[\"missing\"]", "Unknown handoff target 'missing'")]
     public async Task Create_InvalidDefinitions_ReturnsBadRequest(string property, string value, string error)
     {
-        await using var context = NewContext();
+        var repository = new MemoryAgentDefinitionRepository();
         var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload[property] = JsonNode.Parse(value);
-        var response = await CreateFunctions(context).Create(CreateRequest(payload.ToJsonString()), default);
+        var response = await CreateFunctions(repository).Create(CreateRequest(payload.ToJsonString()), default);
         using var body = ReadJson(response);
 
         Assert.Multiple(() =>
@@ -130,7 +101,7 @@ public sealed partial class CosmosIntegrationTests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             Assert.That(body.RootElement.GetProperty("error").GetString(), Does.Contain(error));
         });
-        Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
+        Assert.That(repository.Items, Is.Empty);
     }
 
     [TestCase("{")]
@@ -138,11 +109,11 @@ public sealed partial class CosmosIntegrationTests
     [TestCase("{}")]
     public async Task Create_InvalidBodies_ReturnsBadRequest(string body)
     {
-        await using var context = NewContext();
-        var response = await CreateFunctions(context).Create(CreateRequest(body), default);
+        var repository = new MemoryAgentDefinitionRepository();
+        var response = await CreateFunctions(repository).Create(CreateRequest(body), default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
+        Assert.That(repository.Items, Is.Empty);
     }
 
     [TestCase("planner")]
@@ -150,8 +121,8 @@ public sealed partial class CosmosIntegrationTests
     [TestCase("reviewer")]
     public async Task Create_DuplicateIds_ReturnsConflict(string id)
     {
-        await using var context = NewContext();
-        var functions = CreateFunctions(context);
+        var repository = new MemoryAgentDefinitionRepository();
+        var functions = CreateFunctions(repository);
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
@@ -162,19 +133,20 @@ public sealed partial class CosmosIntegrationTests
         var duplicate = await functions.Create(CreateRequest(payload.ToJsonString()), default);
 
         Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That((await context.AgentDefinitions.SingleAsync()).Description, Is.EqualTo("Review the changes"));
+        Assert.That(repository.Items["reviewer"].Description, Is.EqualTo("Review the changes"));
     }
 
     [Test]
-    public async Task Create_ConcurrentCosmosInsertConflict_ReturnsConflict()
+    public async Task Create_ConcurrentBlobNameConflict_ReturnsConflict()
     {
-        await using var context = NewContext(new ConflictingInsert());
-        var store = new MemoryInstructionsStore();
-        var response = await CreateFunctions(context, store).Create(CreateRequest(AgentDefinitionJson), default);
+        var repository = new MemoryAgentDefinitionRepository(synchronizeCreates: true);
+        var first = new AgentRegistry(repository);
+        var second = new AgentRegistry(repository);
+        var results = await Task.WhenAll(first.CreateAsync(Definition("reviewer"), default), second.CreateAsync(Definition("reviewer"), default));
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(context.ChangeTracker.Entries<AgentDefinition>(), Is.Empty);
-        Assert.That(store.Items, Is.Empty);
+        Assert.That(results.Select(result => result.Status), Is.EquivalentTo(new[] { Shared.Enums.AgentCreationStatus.Created, Shared.Enums.AgentCreationStatus.Duplicate }));
+        Assert.That(repository.Items, Has.Count.EqualTo(1));
+        Assert.That((await first.ListAsync(default)).Single(agent => agent.Id == "reviewer").Instructions, Is.EqualTo("Inspect changes"));
     }
 
     [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get")]
@@ -194,47 +166,24 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public void OnModelCreating_AgentDefinition_UsesIdAsDocumentAndPartitionKey()
+    public void CosmosModel_AgentDefinition_IsNotMapped()
     {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseCosmos("https://localhost:8081", Convert.ToBase64String(new byte[64]), "test")
-            .Options;
-        using var context = new DatabaseContext(options);
-        var agent = context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AgentDefinition))!;
-        Assert.Multiple(() =>
-        {
-            Assert.That(agent.GetContainer(), Is.EqualTo("AgentDefinitions"));
-            Assert.That(agent.GetPartitionKeyPropertyNames(), Is.EqualTo(new[] { nameof(AgentDefinition.Id) }));
-            Assert.That(agent.FindProperty(nameof(AgentDefinition.Id))!.GetJsonPropertyName(), Is.EqualTo("id"));
-            Assert.That(agent.FindProperty(nameof(AgentDefinition.InstructionsBlobPath))!.GetJsonPropertyName(), Is.EqualTo("InstructionsBlobPath"));
-            Assert.That(agent.FindProperty(nameof(AgentDefinition.Instructions)), Is.Null);
-            Assert.That(agent.FindProperty(nameof(AgentDefinition.AllowedHandoffTargets))!.GetElementType()!.ClrType, Is.EqualTo(typeof(string)));
-        });
+        using var context = new DatabaseContext(new DbContextOptionsBuilder<DatabaseContext>()
+            .UseCosmos("https://localhost:8081", Convert.ToBase64String(new byte[64]), "test").Options);
+
+        Assert.That(context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(AgentDefinition)), Is.Null);
     }
 
-    private static AgentRegistryFunctions CreateFunctions(DatabaseContext context, IAgentInstructionsStore? store = null) =>
-        new(new AgentRegistry(new EfAgentDefinitionRepository(context), store ?? new MemoryInstructionsStore()));
+    private static AgentRegistryFunctions CreateFunctions(IAgentDefinitionRepository repository) =>
+        new(new AgentRegistry(repository));
 
-    private sealed class MemoryInstructionsStore : IAgentInstructionsStore
+    private static AgentDefinition Definition(string id) => new()
     {
-        public Dictionary<string, string> Items { get; } = new();
-
-        public Task WriteAsync(string path, string instructions, CancellationToken cancellationToken)
-        {
-            Items.Add(path, instructions);
-
-            return Task.CompletedTask;
-        }
-
-        public Task<string> ReadAsync(string path, CancellationToken cancellationToken) => Task.FromResult(Items[path]);
-
-        public Task DeleteAsync(string path, CancellationToken cancellationToken)
-        {
-            Items.Remove(path);
-
-            return Task.CompletedTask;
-        }
-    }
+        Id = id,
+        Description = "Review changes",
+        Instructions = "Inspect changes",
+        WorkspaceAccessMode = AgentDefinition.ReadOnly
+    };
 
     private static HttpRequestData CreateRequest(string body = "")
     {
@@ -245,8 +194,8 @@ public sealed partial class CosmosIntegrationTests
         response.Object.Headers = new HttpHeadersCollection();
 
         var request = new Mock<HttpRequestData>(context);
-        request.SetupGet(r => r.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(body)));
-        request.Setup(r => r.CreateResponse()).Returns(response.Object);
+        request.SetupGet(value => value.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(body)));
+        request.Setup(value => value.CreateResponse()).Returns(response.Object);
 
         return request.Object;
     }
@@ -258,10 +207,40 @@ public sealed partial class CosmosIntegrationTests
         return JsonDocument.Parse(response.Body);
     }
 
-    private sealed class ConflictingInsert : SaveChangesInterceptor
+    private sealed class MemoryAgentDefinitionRepository(bool synchronizeCreates = false) : IAgentDefinitionRepository
     {
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
-            throw new DbUpdateException("Duplicate agent", new CosmosException("Conflict", HttpStatusCode.Conflict, 0, "test", 0));
+        private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int pendingCreates;
+
+        public ConcurrentDictionary<string, AgentDefinition> Items { get; } = new(StringComparer.Ordinal);
+
+        public Task<List<AgentDefinition>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(Items.Values.ToList());
+
+        public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) =>
+            Task.FromResult(Items.ContainsKey(id));
+
+        public async Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken)
+        {
+            if (synchronizeCreates)
+            {
+                if (Interlocked.Increment(ref pendingCreates) == 2)
+                {
+                    ready.TrySetResult();
+                }
+
+                await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+
+            return Items.TryAdd(definition.Id, definition);
+        }
+    }
+
+    private sealed class FailingAgentDefinitionRepository : IAgentDefinitionRepository
+    {
+        public Task<List<AgentDefinition>> ListAsync(CancellationToken cancellationToken) => Task.FromResult(new List<AgentDefinition>());
+        public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken) =>
+            Task.FromException<bool>(new IOException("Blob Storage is unavailable."));
     }
 }

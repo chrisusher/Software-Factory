@@ -225,42 +225,17 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task AgentDefinitionsAndWorkItemClaims_PersistedData_RejectsDuplicates()
+    public async Task WorkItemClaims_PersistedData_RejectsDuplicates()
     {
-        var id = Guid.NewGuid().ToString("N");
         await using var firstContext = NewContext();
         await using var secondContext = NewContext();
-        var firstAgents = new EfAgentDefinitionRepository(firstContext);
-        var secondAgents = new EfAgentDefinitionRepository(secondContext);
-        AgentDefinition NewAgent() => new()
-        {
-            Id = id,
-            Description = "Cosmos test",
-            Instructions = "not stored in Cosmos",
-            InstructionsBlobPath = "agents/test.txt",
-            WorkspaceAccessMode = AgentDefinition.ReadOnly,
-            AllowedHandoffTargets = ["implementer"]
-        };
-        Assert.That(await firstAgents.TryCreateAsync(NewAgent(), default), Is.True);
-        Assert.That(await secondAgents.TryCreateAsync(NewAgent(), default), Is.False);
-        var saved = (await secondAgents.ListAsync(default)).Single(agent => agent.Id == id);
-        Assert.Multiple(() =>
-        {
-            Assert.That(saved.InstructionsBlobPath, Is.EqualTo("agents/test.txt"));
-            Assert.That(saved.Instructions, Is.Empty);
-            Assert.That(saved.AllowedHandoffTargets, Is.EqualTo(new[] { "implementer" }));
-        });
-        using var document = await client!.GetContainer(databaseName, "AgentDefinitions").ReadItemStreamAsync(id, new PartitionKey(id));
-        Assert.That(document.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        using var json = await JsonDocument.ParseAsync(document.Content);
-        Assert.That(json.RootElement.TryGetProperty("Instructions", out _), Is.False);
-        var reference = new WorkItemReference("ado", "org", "project", id);
+        var reference = new WorkItemReference("ado", "org", "project", Guid.NewGuid().ToString("N"));
         var firstClaims = new EfWorkItemClaimRepository(firstContext);
         var secondClaims = new EfWorkItemClaimRepository(secondContext);
         Assert.That(await firstClaims.TryClaimAsync(reference, default), Is.True);
         Assert.That(await secondClaims.TryClaimAsync(reference, default), Is.False);
         var claim = await secondContext.WorkItemClaims.AsNoTracking().SingleAsync(claim => claim.ProviderId == "ado" && claim.Id != "");
-        using var storedClaim = await client.GetContainer(databaseName, "WorkItemClaims").ReadItemStreamAsync(claim.Id, new PartitionKey("ado"));
+        using var storedClaim = await client!.GetContainer(databaseName, "WorkItemClaims").ReadItemStreamAsync(claim.Id!, new PartitionKey("ado"));
         Assert.That(storedClaim.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 

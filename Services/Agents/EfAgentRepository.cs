@@ -54,7 +54,6 @@ public sealed class EfAgentRepository(DatabaseContext context) : IAgentRepositor
         }
 
         existing.Name = agent.Name;
-        existing.Kind = agent.Kind;
         await context.SaveChangesAsync(cancellationToken);
         context.Entry(existing).State = EntityState.Detached;
 

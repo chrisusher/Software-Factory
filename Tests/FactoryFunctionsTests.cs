@@ -9,7 +9,6 @@ using Services.Database;
 using Services.Factories;
 using Services.Projects;
 using Shared.Agents;
-using Shared.Enums;
 using Shared.Factories;
 using Shared.Organisations;
 using Shared.Projects;
@@ -70,7 +69,6 @@ public sealed partial class CosmosIntegrationTests
         var secondFactoryId = secondDocument.RootElement.GetProperty("id").GetString()!;
 
         var roster = await new EfAgentRepository(context).ListAsync(factoryId, default);
-        Assert.That(roster.Select(agent => agent.Kind), Is.EquivalentTo([AgentKind.Cosmos, AgentKind.BlobStorage]));
         Assert.That(roster.Select(agent => agent.Name), Is.EquivalentTo(["Cosmos", "Blob Storage"]));
 
         foreach (var rosterAgent in roster)
@@ -79,22 +77,22 @@ public sealed partial class CosmosIntegrationTests
                 .ReadItemStreamAsync(rosterAgent.Id, new Microsoft.Azure.Cosmos.PartitionKey(factoryId));
             using var storedDocument = await JsonDocument.ParseAsync(storedAgent.Content);
 
-            Assert.That(storedDocument.RootElement.GetProperty(nameof(Agent.Kind)).GetString(), Is.EqualTo(rosterAgent.Kind.ToString()));
+            Assert.That(storedDocument.RootElement.GetProperty(nameof(Agent.Name)).GetString(), Is.EqualTo(rosterAgent.Name));
         }
 
         var rosterRegistry = new FactoryAgentRegistry(new EfAgentRepository(context), new EfFactoryRepository(context));
         using (var listedRoster = FunctionTestResponses.ReadJson(await new ListFactoryAgents(rosterRegistry)
                    .Run(FunctionTestResponses.Request(), factoryId, default)))
         {
-            Assert.That(listedRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("kind").GetString()),
-                Is.EquivalentTo(["cosmos", "blob-storage"]));
+            Assert.That(listedRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("name").GetString()),
+                Is.EquivalentTo(["Cosmos", "Blob Storage"]));
         }
 
         using (var otherRoster = FunctionTestResponses.ReadJson(await new ListFactoryAgents(rosterRegistry)
                    .Run(FunctionTestResponses.Request(), secondFactoryId, default)))
         {
-            Assert.That(otherRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("kind").GetString()),
-                Is.EquivalentTo(["cosmos", "blob-storage"]));
+            Assert.That(otherRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("name").GetString()),
+                Is.EquivalentTo(["Cosmos", "Blob Storage"]));
         }
 
         var container = client!.GetContainer(databaseName, "Factories");

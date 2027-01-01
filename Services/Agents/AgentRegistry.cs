@@ -7,7 +7,7 @@ namespace Services.Agents;
 
 public sealed record AgentCreationResult(AgentCreationStatus Status, string? Error = null);
 
-public sealed partial class AgentRegistry(IAgentDefinitionRepository repository, IAgentInstructionsStore instructionsStore)
+public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
 {
     private const string PlannerId = "planner";
     private const string ImplementerId = "implementer";
@@ -15,18 +15,6 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
     public async Task<IReadOnlyList<AgentDefinition>> ListAsync(CancellationToken cancellationToken)
     {
         var agents = await repository.ListAsync(cancellationToken);
-
-        for (var index = 0; index < agents.Count; index++)
-        {
-            var agent = agents[index];
-
-            if (string.IsNullOrWhiteSpace(agent.InstructionsBlobPath))
-            {
-                throw new InvalidOperationException($"Agent '{agent.Id}' has no instructions blob path.");
-            }
-
-            agents[index] = CopyWithInstructions(agent, await instructionsStore.ReadAsync(agent.InstructionsBlobPath, cancellationToken));
-        }
 
         agents.AddRange(
         [
@@ -72,37 +60,13 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository,
             }
         }
 
-        // Each attempt owns a unique blob, so a losing concurrent create cannot overwrite the winner.
-        var blobPath = $"{definition.Id}/{Guid.NewGuid():N}.txt";
-        await instructionsStore.WriteAsync(blobPath, definition.Instructions, cancellationToken);
-        var stored = new AgentDefinition
-        {
-            Id = definition.Id,
-            Description = definition.Description,
-            InstructionsBlobPath = blobPath,
-            WorkspaceAccessMode = definition.WorkspaceAccessMode,
-            AllowedHandoffTargets = definition.AllowedHandoffTargets
-        };
-
-        if (await repository.TryCreateAsync(stored, cancellationToken))
+        if (await repository.TryCreateAsync(definition, cancellationToken))
         {
             return new(AgentCreationStatus.Created);
         }
 
-        await instructionsStore.DeleteAsync(blobPath, CancellationToken.None);
-
         return Duplicate(definition.Id);
     }
-
-    private static AgentDefinition CopyWithInstructions(AgentDefinition agent, string instructions) => new()
-    {
-        Id = agent.Id,
-        Description = agent.Description,
-        Instructions = instructions,
-        InstructionsBlobPath = agent.InstructionsBlobPath,
-        WorkspaceAccessMode = agent.WorkspaceAccessMode,
-        AllowedHandoffTargets = agent.AllowedHandoffTargets
-    };
 
     private static string? Validate(AgentDefinition? definition)
     {

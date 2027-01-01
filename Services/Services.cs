@@ -119,7 +119,6 @@ public static class Services
         services.AddScoped<IWorkItemClaimRepository, EfWorkItemClaimRepository>();
         services.AddScoped<WorkItemTriggerService>();
         services.AddScoped<AzureDevOpsWorkItemProvider>();
-        services.AddScoped<IAgentDefinitionRepository, EfAgentDefinitionRepository>();
         services.AddScoped<IAgentRepository, EfAgentRepository>();
         services.AddScoped<IFactoryRepository, EfFactoryRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
@@ -132,13 +131,13 @@ public static class Services
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<ProjectRegistry>();
         services.AddScoped<RepoRegistry>();
-        services.AddScoped<IAgentInstructionsStore>(serviceProvider =>
+        services.AddScoped<IAgentDefinitionRepository>(serviceProvider =>
         {
             var config = serviceProvider.GetRequiredService<IConfiguration>();
             var connectionString = config.GetConnectionString("Storage") ?? config["AzureWebJobsStorage"]
-                ?? throw new InvalidOperationException("ConnectionStrings:Storage or AzureWebJobsStorage must be configured for agent instructions.");
+                ?? throw new InvalidOperationException("ConnectionStrings:Storage or AzureWebJobsStorage must be configured for agent definitions.");
 
-            return new BlobAgentInstructionsStore(new BlobServiceClient(connectionString));
+            return new BlobAgentDefinitionRepository(new BlobServiceClient(connectionString));
         });
         services.AddScoped<AgentRegistry>();
         services.AddSingleton(functionsConfig);

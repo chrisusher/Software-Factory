@@ -57,27 +57,24 @@ public sealed partial class CosmosIntegrationTests
             Assert.That(stored.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(document.RootElement.GetProperty("FactoryId").GetString(), Is.EqualTo("factory-1"));
             Assert.That(document.RootElement.GetProperty("Name").GetString(), Is.EqualTo("Builder"));
-            Assert.That(document.RootElement.GetProperty("Kind").GetString(), Is.EqualTo("Custom"));
         }
 
         using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), "factory-1", default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
             Assert.That(listed.RootElement[0].GetProperty("factoryId").GetString(), Is.EqualTo("factory-1"));
-            Assert.That(listed.RootElement[0].GetProperty("kind").GetString(), Is.EqualTo("custom"));
         }
 
         Assert.That((await list.Run(FunctionTestResponses.Request(), "missing-factory", default)).StatusCode,
             Is.EqualTo(HttpStatusCode.NotFound));
 
         Assert.That((await get.Run(FunctionTestResponses.Request(), "factory-1", id, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        var changed = $"{{\"id\":\"{id}\",\"factoryId\":\"factory-1\",\"name\":\"Builder Next\",\"kind\":\"blob-storage\"}}";
+        var changed = $"{{\"id\":\"{id}\",\"factoryId\":\"factory-1\",\"name\":\"Builder Next\"}}";
         Assert.That((await update.Run(FunctionTestResponses.Request(changed), "factory-1", id, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using (var stored = await container.ReadItemStreamAsync(id, new PartitionKey("factory-1")))
         using (var document = await JsonDocument.ParseAsync(stored.Content))
         {
             Assert.That(document.RootElement.GetProperty("Name").GetString(), Is.EqualTo("Builder Next"));
-            Assert.That(document.RootElement.GetProperty("Kind").GetString(), Is.EqualTo("BlobStorage"));
         }
 
         Assert.That((await update.Run(FunctionTestResponses.Request($"{{\"id\":\"{id}\",\"factoryId\":\"other\",\"name\":\"Wrong owner\"}}"), "factory-1", id, default)).StatusCode,
