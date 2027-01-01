@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy DEV infrastructure and Function App
+    name: Deploy DEV infrastructure, Function App, and CLI
     runs-on: ubuntu-latest
     environment: dev
     env:
@@ -34,16 +34,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          function_app_name=$(az deployment group create \
+          deployment_outputs=$(az deployment group create \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --template-file Infra/Environments/Dev/main.bicep \
-            --query properties.outputs.functionAppName.value \
-            --output tsv)
+            --query properties.outputs \
+            --output json)
+          function_app_name=$(jq -r '.functionAppName.value // empty' <<< "$deployment_outputs")
+          storage_account_name=$(jq -r '.storageAccountName.value // empty' <<< "$deployment_outputs")
           if [[ -z "$function_app_name" ]]; then
             echo "Bicep deployment did not return functionAppName." >&2
             exit 1
           fi
+          if [[ -z "$storage_account_name" ]]; then
+            echo "Bicep deployment did not return storageAccountName." >&2
+            exit 1
+          fi
           echo "function-app-name=$function_app_name" >> "$GITHUB_OUTPUT"
+          echo "storage-account-name=$storage_account_name" >> "$GITHUB_OUTPUT"
 
       - name: Restore API
         run: dotnet restore API/API.csproj
@@ -51,3 +58,7 @@ jobs:
       - name: Publish API to DEV Function App
         shell: pwsh
         run: ./Scripts/Publish-Api.ps1 -ResourceGroupName "$env:AZURE_RESOURCE_GROUP" -FunctionAppName "${{ steps.infrastructure.outputs.function-app-name }}"
+
+      - name: Publish CLI to DEV Blob Storage
+        shell: pwsh
+        run: ./Scripts/Publish-Build.ps1 -StorageAccountName "${{ steps.infrastructure.outputs.storage-account-name }}"
