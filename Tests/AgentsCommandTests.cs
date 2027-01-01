@@ -54,7 +54,7 @@ public class AgentsCommandTests
         {
             await File.WriteAllTextAsync(file, "Review the changes.\n");
             var handler = new RegistryHandler(HttpStatusCode.Created, "{\"id\":\"a1b2c3d4\"}");
-            var exit = await LoginCommand.InvokeAsync(["agents", "create", "--description", "Review changes", "--instructions-file", file, "--access", "read-only", "--handoff-to", "planner", "--handoff-to", "implementer"], handler);
+            var exit = await LoginCommand.InvokeAsync(["agents", "create", "--name", "Review agent", "--description", "Review changes", "--instructions-file", file, "--access", "read-only", "--handoff-to", "planner", "--handoff-to", "implementer"], handler);
             using var body = JsonDocument.Parse(handler.Body!);
             Assert.Multiple(() =>
             {
@@ -62,6 +62,7 @@ public class AgentsCommandTests
                 Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
                 Assert.That(handler.Uri, Is.EqualTo("https://example.test/base/api/agents"));
                 Assert.That(handler.Key, Is.EqualTo("create-secret"));
+                Assert.That(body.RootElement.GetProperty("name").GetString(), Is.EqualTo("Review agent"));
                 Assert.That(body.RootElement.GetProperty("instructions").GetString(), Is.EqualTo("Review the changes.\n"));
                 Assert.That(body.RootElement.GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
                 Assert.That(body.RootElement.GetProperty("allowedHandoffTargets").EnumerateArray().Select(x => x.GetString()), Is.EqualTo(new[] { "planner", "implementer" }));
@@ -100,7 +101,7 @@ public class AgentsCommandTests
             {
                 error = message
             }));
-            var exit = await LoginCommand.InvokeAsync(["agents", "create", "--description", "Plan", "--instructions-file", file, "--access", "read-only"], handler);
+            var exit = await LoginCommand.InvokeAsync(["agents", "create", "--name", "Planner", "--description", "Plan", "--instructions-file", file, "--access", "read-only"], handler);
             Assert.That(exit, Is.Not.Zero);
             Assert.That(stderr.ToString(), Does.Contain(message));
         }
@@ -122,7 +123,7 @@ public class AgentsCommandTests
     public async Task UnreadableFileDoesNotSendRequest()
     {
         var handler = new RegistryHandler(HttpStatusCode.Created, "{}");
-        var exit = await LoginCommand.InvokeAsync(["agents", "create", "--description", "Review", "--instructions-file", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "--access", "read-only"], handler);
+        var exit = await LoginCommand.InvokeAsync(["agents", "create", "--name", "Review", "--description", "Review", "--instructions-file", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), "--access", "read-only"], handler);
         Assert.That(exit, Is.Not.Zero);
         Assert.That(stderr.ToString(), Does.Contain("Cannot read instructions file"));
         Assert.That(handler.Method, Is.Null);
@@ -133,7 +134,7 @@ public class AgentsCommandTests
     public async Task InvalidAccessIsRejectedByParser(string access)
     {
         var handler = new RegistryHandler(HttpStatusCode.Created, "{}");
-        var exit = await LoginCommand.InvokeAsync(["agents", "create", "--description", "Review", "--instructions-file", "unused", "--access", access], handler);
+        var exit = await LoginCommand.InvokeAsync(["agents", "create", "--name", "Review", "--description", "Review", "--instructions-file", "unused", "--access", access], handler);
         Assert.That(exit, Is.Not.Zero);
         Assert.That(handler.Method, Is.Null);
     }

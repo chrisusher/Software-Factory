@@ -18,4 +18,7 @@ public static class EntityIds
 
         return new string(value);
     }
+
+    public static bool IsValid(string? value) => value is { Length: Length } &&
+        value.All(character => character is >= '0' and <= '9' or >= 'a' and <= 'z');
 }

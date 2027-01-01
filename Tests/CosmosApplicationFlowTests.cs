@@ -12,7 +12,6 @@ using System.Text;
 using System.Text.Json;
 using API.Functions;
 using API.Functions.ADO.WorkItems;
-using API.Functions.Agents;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +22,6 @@ using NUnit.Framework;
 using Services.Agents;
 using Services.Authentication;
 using Services.WorkItems;
-using Shared.Agents;
 using Shared.Authentication;
 using Shared.Enums;
 using Shared.Interfaces;
@@ -327,60 +325,6 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task AgentFunctions_PersistedDefinitions_CreatesListsAndValidatesAgents()
-    {
-        var store = new InstructionsStore();
-        string reviewerId;
-        await using (var context = NewContext())
-        {
-            var functions = AgentFunctions(context, store);
-            var created = await functions.Create(Request(Definition("reviewer", ["implementer"])), default);
-            Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            reviewerId = ReadResponse<AgentDefinition>(created).Id;
-            var duplicate = await functions.Create(Request(Definition("reviewer", [])), default);
-            Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            Assert.That(ReadResponse<AgentDefinition>(duplicate).Id, Is.Not.EqualTo(reviewerId));
-            var invalid = await functions.Create(Request(Definition("bad", ["missing"])), default);
-            Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
-        }
-        await using (var context = NewContext())
-        {
-            var functions = AgentFunctions(context, store);
-            var qaResponse = await functions.Create(Request(Definition("qa", [reviewerId])), default);
-            Assert.That(qaResponse.StatusCode, Is.EqualTo(HttpStatusCode.Created));
-            var qaId = ReadResponse<AgentDefinition>(qaResponse).Id;
-            var list = ReadResponse<AgentDefinition[]>(await functions.List(Request(new
-            {
-            }), default));
-            Assert.That(list, Has.Length.EqualTo(5));
-            Assert.That(list.Select(agent => agent.Id), Does.Contain(reviewerId).And.Contain(qaId));
-            Assert.That(list.Single(agent => agent.Id == reviewerId).Instructions, Is.EqualTo("Inspect changes"));
-            var documents = await context.AgentDefinitions.AsNoTracking().ToListAsync();
-            Assert.That(documents, Has.Count.EqualTo(3));
-            Assert.That(documents.All(agent => agent.Instructions.Length == 0 && store.Items.ContainsKey(agent.InstructionsBlobPath!)), Is.True);
-        }
-    }
-
-    [Test]
-    public async Task AgentCreation_ConcurrentRequests_PersistsWinningInstructionsOnly()
-    {
-        var store = new InstructionsStore(barrier: true);
-        await using var firstContext = NewContext();
-        await using var secondContext = NewContext();
-        var first = new AgentRegistry(new EfAgentDefinitionRepository(firstContext), store);
-        var second = new AgentRegistry(new EfAgentDefinitionRepository(secondContext), store);
-        var results = await Task.WhenAll(first.CreateAsync(Definition("reviewer", []), default), second.CreateAsync(Definition("reviewer", []), default));
-        Assert.That(results.Select(result => result.Status), Is.All.EqualTo(AgentCreationStatus.Created));
-        await using var readContext = NewContext();
-        var documents = await readContext.AgentDefinitions.AsNoTracking().ToListAsync();
-        Assert.That(documents, Has.Count.EqualTo(2));
-        Assert.That(store.Items.Count, Is.EqualTo(2));
-        Assert.That(documents.All(document => store.Items.ContainsKey(document.InstructionsBlobPath!)), Is.True);
-        var listed = await new AgentRegistry(new EfAgentDefinitionRepository(readContext), store).ListAsync(default);
-        Assert.That(listed.Count(agent => agent.Instructions == "Inspect changes"), Is.EqualTo(2));
-    }
-
-    [Test]
     public async Task Webhook_DuplicateRevisionScopedRequests_QueuesOnceAndPersistsHandoffs()
     {
         var handler = new PipelineHandler();
@@ -451,18 +395,6 @@ public sealed partial class CosmosIntegrationTests
 
     private static DeviceLogin DeviceFunctions(Services.Database.DatabaseContext context, TimeProvider clock) =>
         new(new DeviceLoginService(new EfDeviceLoginRepository(context), clock));
-
-    private static AgentRegistryFunctions AgentFunctions(Services.Database.DatabaseContext context, IAgentInstructionsStore store) =>
-        new(new AgentRegistry(new EfAgentDefinitionRepository(context), store));
-
-    private static AgentDefinition Definition(string id, string[] targets) => new()
-    {
-        Id = id,
-        Description = "Review changes",
-        Instructions = "Inspect changes",
-        WorkspaceAccessMode = AgentDefinition.ReadOnly,
-        AllowedHandoffTargets = targets
-    };
 
     private static IConfiguration WebhookConfiguration() => new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
     {
@@ -574,33 +506,6 @@ public sealed partial class CosmosIntegrationTests
             }
 
             return inner.EnsureTokenAsync(value, token);
-        }
-    }
-
-    private sealed class InstructionsStore(bool barrier = false) : IAgentInstructionsStore
-    {
-        private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int writes;
-        public ConcurrentDictionary<string, string> Items { get; } = new();
-        public async Task WriteAsync(string path, string instructions, CancellationToken token)
-        {
-            Items[path] = instructions;
-
-            if (barrier)
-            {
-                if (Interlocked.Increment(ref writes) == 2)
-                {
-                    ready.TrySetResult();
-                }
-                await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
-            }
-        }
-        public Task<string> ReadAsync(string path, CancellationToken token) => Task.FromResult(Items[path]);
-        public Task DeleteAsync(string path, CancellationToken token)
-        {
-            Items.TryRemove(path, out _);
-
-            return Task.CompletedTask;
         }
     }
 

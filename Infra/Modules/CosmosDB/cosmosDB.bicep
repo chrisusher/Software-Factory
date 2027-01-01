@@ -38,11 +38,6 @@ resource database 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases@2024-05-15
 
 var containers = [
   {
-    name: 'AgentDefinitions'
-    partitionKey: '/id'
-    ttl: null
-  }
-  {
     name: 'Agents'
     partitionKey: '/FactoryId'
     ttl: null

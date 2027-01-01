@@ -1,3 +1,4 @@
+using Shared.Agents;
 using Shared.Factories;
 using Shared.Interfaces;
 using Shared.Identifiers;
@@ -29,7 +30,12 @@ public sealed class FactoryRegistry(IFactoryRepository factories, IProjectReposi
             return false;
         }
 
-        return await factories.TryCreateAsync(factory, cancellationToken);
+        if (!await factories.TryCreateAsync(factory, cancellationToken))
+        {
+            return false;
+        }
+
+        return true;
     }
 
     public async Task<bool?> TryUpdateAsync(string projectId, string id, Factory? factory, CancellationToken cancellationToken)
@@ -67,9 +73,8 @@ public sealed class FactoryRegistry(IFactoryRepository factories, IProjectReposi
     }
 
     private static bool IsValid(Factory? factory) => factory is not null &&
-        factory.Id is not null &&
+        EntityIds.IsValid(factory.Id) &&
         !string.IsNullOrWhiteSpace(factory.OrganisationId) &&
         !string.IsNullOrWhiteSpace(factory.ProjectId) &&
         !string.IsNullOrWhiteSpace(factory.Name);
-
 }

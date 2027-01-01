@@ -20,9 +20,9 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
   name: 'default'
 }
 
-resource agentInstructions 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+resource agentDefinitions 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
-  name: 'agent-instructions'
+  name: 'agent-definitions'
   properties: {
     publicAccess: 'None'
   }
