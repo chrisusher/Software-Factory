@@ -60,7 +60,7 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var createdDocument = FunctionTestResponses.ReadJson(created);
         var factoryId = createdDocument.RootElement.GetProperty("id").GetString()!;
-        Assert.That(Guid.TryParseExact(factoryId, "N", out _), Is.True);
+        Assert.That(factoryId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
 
         var secondCreated = await create.Run(FunctionTestResponses.Request(
             "{\"organisationId\":\"other\",\"projectId\":\"project-2\",\"name\":\"Other Factory\"}"), "project-2", default);
@@ -150,8 +150,8 @@ public sealed partial class CosmosIntegrationTests
         using var secondDocument = FunctionTestResponses.ReadJson(secondResponse);
         var firstId = firstDocument.RootElement.GetProperty("id").GetString();
         var secondId = secondDocument.RootElement.GetProperty("id").GetString();
-        Assert.That(Guid.TryParseExact(firstId, "N", out _), Is.True);
-        Assert.That(Guid.TryParseExact(secondId, "N", out _), Is.True);
+        Assert.That(firstId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
+        Assert.That(secondId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
         Assert.That(secondId, Is.Not.EqualTo(firstId));
     }
 
@@ -249,8 +249,8 @@ public sealed partial class CosmosIntegrationTests
         using var secondDocument = FunctionTestResponses.ReadJson(second);
         var firstId = firstDocument.RootElement.GetProperty("id").GetString()!;
         var secondId = secondDocument.RootElement.GetProperty("id").GetString()!;
-        Assert.That(Guid.TryParseExact(firstId, "N", out _), Is.True);
-        Assert.That(Guid.TryParseExact(secondId, "N", out _), Is.True);
+        Assert.That(firstId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
+        Assert.That(secondId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
         Assert.That(secondId, Is.Not.EqualTo(firstId));
 
         var get = new API.Functions.Projects.GetProject(registry);

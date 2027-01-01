@@ -74,6 +74,33 @@ public sealed class AgentRegistryTests
             await CreateFunctions(repository).Create(CreateRequest(AgentDefinitionJson), default));
     }
 
+    [Test]
+    public async Task Sync_ExistingDefinition_UpsertsLatestSource()
+    {
+        var repository = new MemoryAgentDefinitionRepository();
+        repository.Items["implementer"] = Definition("implementer");
+        repository.Items["planner"] = Definition("planner");
+        var planner = new AgentDefinition
+        {
+            Id = "planner",
+            Name = "Planner",
+            Description = "Updated planner",
+            Instructions = "Plan the work",
+            WorkspaceAccessMode = AgentDefinition.ReadOnly,
+            AllowedHandoffTargets = ["implementer"]
+        };
+        var registry = new AgentRegistry(repository);
+
+        var error = await registry.SyncAsync("planner", planner, default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error, Is.Null);
+            Assert.That(repository.Items["planner"].Description, Is.EqualTo("Updated planner"));
+            Assert.That(repository.Items["planner"].AllowedHandoffTargets, Is.EqualTo(new[] { "implementer" }));
+        });
+    }
+
     [TestCase("id", "\"Planner\"", "Agent ID")]
     [TestCase("id", "\"review/er\"", "Agent ID")]
     [TestCase("id", "null", "Agent ID")]
@@ -153,9 +180,10 @@ public sealed class AgentRegistryTests
         Assert.That((await first.ListAsync(default)).Single(agent => agent.Id == "reviewer").Instructions, Is.EqualTo("Inspect changes"));
     }
 
-    [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get")]
-    [TestCase(nameof(AgentRegistryFunctions.Create), "CreateAgent", "post")]
-    public void ListAndCreate_FunctionTriggers_RequireFunctionAuthorization(string methodName, string functionName, string httpMethod)
+    [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get", "agents")]
+    [TestCase(nameof(AgentRegistryFunctions.Create), "CreateAgent", "post", "agents")]
+    [TestCase(nameof(AgentRegistryFunctions.Sync), "SyncAgent", "put", "agents/{id}")]
+    public void Registry_FunctionTriggers_RequireFunctionAuthorization(string methodName, string functionName, string httpMethod, string route)
     {
         var method = typeof(AgentRegistryFunctions).GetMethod(methodName)!;
         var function = method.GetCustomAttribute<FunctionAttribute>()!;
@@ -164,7 +192,7 @@ public sealed class AgentRegistryTests
         {
             Assert.That(function.Name, Is.EqualTo(functionName));
             Assert.That(trigger.AuthLevel, Is.EqualTo(AuthorizationLevel.Function));
-            Assert.That(trigger.Route, Is.EqualTo("agents"));
+            Assert.That(trigger.Route, Is.EqualTo(route));
             Assert.That(trigger.Methods, Is.EqualTo(new[] { httpMethod }));
         });
     }
@@ -224,6 +252,13 @@ public sealed class AgentRegistryTests
         public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.ContainsKey(id));
 
+        public Task UpsertAsync(AgentDefinition definition, CancellationToken cancellationToken)
+        {
+            Items[definition.Id] = definition;
+
+            return Task.CompletedTask;
+        }
+
         public async Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken)
         {
             if (synchronizeCreates)
@@ -246,5 +281,8 @@ public sealed class AgentRegistryTests
         public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) => Task.FromResult(id == "implementer");
         public Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken) =>
             Task.FromException<bool>(new IOException("Blob Storage is unavailable."));
+
+        public Task UpsertAsync(AgentDefinition definition, CancellationToken cancellationToken) =>
+            Task.FromException(new IOException("Blob Storage is unavailable."));
     }
 }

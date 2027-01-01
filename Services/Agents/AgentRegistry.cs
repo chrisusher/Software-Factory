@@ -46,6 +46,33 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
         return Duplicate(definition.Id);
     }
 
+    public async Task<string?> SyncAsync(string id, AgentDefinition? definition, CancellationToken cancellationToken)
+    {
+        if (definition is null || definition.Id != id)
+        {
+            return "Agent ID must match the route ID.";
+        }
+
+        var validationError = Validate(definition);
+
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        foreach (var target in definition.AllowedHandoffTargets)
+        {
+            if (target != id && !await repository.ExistsAsync(target, cancellationToken))
+            {
+                return $"Unknown handoff target '{target}'.";
+            }
+        }
+
+        await repository.UpsertAsync(definition, cancellationToken);
+
+        return null;
+    }
+
     private static string? Validate(AgentDefinition? definition)
     {
         if (definition?.Id is null || !AgentIdPattern().IsMatch(definition.Id))
@@ -79,7 +106,38 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
             return "Allowed handoff targets must be unique.";
         }
 
+        if (definition.Resources is null ||
+            definition.Resources.Any(resource => resource is null || !IsValidResource(resource)) ||
+            definition.Resources.Select(resource => resource.Path).Distinct(StringComparer.Ordinal).Count() != definition.Resources.Length)
+        {
+            return "Agent resources must have unique relative paths and valid base64 content.";
+        }
+
         return null;
+    }
+
+    private static bool IsValidResource(AgentDefinitionResource resource)
+    {
+        var path = resource.Path;
+
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(resource.ContentBase64) ||
+            path.StartsWith("/", StringComparison.Ordinal) || path.Contains('\\') ||
+            path.Equals("AGENT.md", StringComparison.OrdinalIgnoreCase) ||
+            path.Split('/').Any(segment => segment.Length == 0 || segment is "." or ".."))
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = Convert.FromBase64String(resource.ContentBase64);
+
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static AgentCreationResult Duplicate(string id) =>

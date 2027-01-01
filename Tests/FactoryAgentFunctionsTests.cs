@@ -44,11 +44,11 @@ public sealed partial class CosmosIntegrationTests
         var update = new UpdateFactoryAgent(registry);
         var delete = new DeleteFactoryAgent(registry);
 
-        var created = await create.Run(FunctionTestResponses.Request("{\"id\":\"planner\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}"), "factory-1", default);
+        var created = await create.Run(FunctionTestResponses.Request("{\"definitionId\":\"planner\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}"), "factory-1", default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var createdJson = FunctionTestResponses.ReadJson(created);
         var id = createdJson.RootElement.GetProperty("id").GetString()!;
-        Assert.That(id, Is.EqualTo("planner"));
+        Assert.That(id, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
 
         var container = client!.GetContainer(databaseName, "Agents");
         using (var stored = await container.ReadItemStreamAsync(id, new PartitionKey("factory-1")))
@@ -56,6 +56,7 @@ public sealed partial class CosmosIntegrationTests
         {
             Assert.That(stored.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(document.RootElement.GetProperty("FactoryId").GetString(), Is.EqualTo("factory-1"));
+            Assert.That(document.RootElement.GetProperty("DefinitionId").GetString(), Is.EqualTo("planner"));
             Assert.That(document.RootElement.GetProperty("Name").GetString(), Is.EqualTo("Builder"));
         }
 

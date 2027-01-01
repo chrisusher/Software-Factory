@@ -14,7 +14,7 @@ The investigation runs Codex with `gpt-6.1-terra` and high reasoning effort. The
 
 ## Setup
 
-Before wiring Azure DevOps, deploy the API and Cosmos containers, publish the CLI, and configure the agent registry. Sync the repository's `Data/*.md` definitions to Blob Storage and the Factory roster with `aifactory factory-agents sync <factory-id>`; see [agent registry setup](agent-registry.md). The pipeline uses Docker Cloud for its sandbox; see [implementation sandbox details](implementation-sandbox.md) for the runner and sandbox requirements.
+Before wiring Azure DevOps, deploy the API and Cosmos containers, publish the CLI, and configure the agent registry. Sync the repository's `Data/<agent-id>/AGENT.md` definitions to Blob Storage and the Factory roster with `aifactory factory-agents sync <factory-id>`; see [agent registry setup](agent-registry.md). The pipeline uses Docker Cloud for its sandbox; see [implementation sandbox details](implementation-sandbox.md) for the runner and sandbox requirements.
 
 Deploy the Bicep environment and use its `buildsUrl` output. Publish and upload the CLI before running a pipeline (replace ACCOUNT with the deployment's storage account). The script requires PowerShell, .NET, `tar`, and a signed-in Azure CLI:
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Shared.Agents;
 using Shared.Factories;
 using Shared.Interfaces;
+using Shared.Identifiers;
 
 namespace Services.Factories;
 
@@ -23,7 +24,7 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
             return false;
         }
 
-        factory.Id = Guid.NewGuid().ToString("N");
+        factory.Id = EntityIds.Create();
 
         if (!IsValid(factory) || await projects.FindAsync(factory.OrganisationId, factory.ProjectId, cancellationToken) is null)
         {
@@ -41,7 +42,7 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
     public async Task<bool?> TryUpdateAsync(string projectId, string id, Factory? factory, CancellationToken cancellationToken)
     {
         if (factory is null || factory.Id != id || factory.OrganisationId is null || factory.ProjectId is null ||
-            !FactoryIdPattern().IsMatch(factory.Id) || string.IsNullOrWhiteSpace(factory.Name))
+            !EntityIdPattern().IsMatch(factory.Id) || string.IsNullOrWhiteSpace(factory.Name))
         {
             return null;
         }
@@ -73,11 +74,11 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
     }
 
     private static bool IsValid(Factory? factory) => factory is not null &&
-        factory.Id is not null && FactoryIdPattern().IsMatch(factory.Id) &&
+        factory.Id is not null && EntityIdPattern().IsMatch(factory.Id) &&
         !string.IsNullOrWhiteSpace(factory.OrganisationId) &&
         !string.IsNullOrWhiteSpace(factory.ProjectId) &&
         !string.IsNullOrWhiteSpace(factory.Name);
 
-    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9-]{0,63}\z")]
-    private static partial Regex FactoryIdPattern();
+    [GeneratedRegex(@"\A[a-zA-Z0-9]{8}\z")]
+    private static partial Regex EntityIdPattern();
 }

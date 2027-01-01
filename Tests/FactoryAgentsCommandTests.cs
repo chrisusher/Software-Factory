@@ -11,7 +11,7 @@ public sealed class FactoryAgentsCommandTests
 {
     private static readonly string[] KeyNames =
     [
-        "AIFACTORY_CREATE_AGENT_KEY", "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
+        "AIFACTORY_SYNC_AGENT_KEY", "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
         "AIFACTORY_UPDATE_FACTORY_AGENT_KEY", "AIFACTORY_DELETE_FACTORY_AGENT_KEY", "AIFACTORY_API_URL"
     ];
 
@@ -91,8 +91,13 @@ public sealed class FactoryAgentsCommandTests
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(directory, "implementer.md"), "---\nid: implementer\nname: Blob Storage Agent\ndescription: Implement changes.\nworkspaceAccessMode: workspace-write\nallowedHandoffTargets: []\n---\n\nImplement changes.\n");
-            await File.WriteAllTextAsync(Path.Combine(directory, "planner.md"), "---\nid: planner\nname: Cosmos Agent\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"implementer\"]\n---\n\nPlan changes.\n");
+            var implementerDirectory = Path.Combine(directory, "implementer");
+            var plannerDirectory = Path.Combine(directory, "planner");
+            Directory.CreateDirectory(Path.Combine(implementerDirectory, "resources"));
+            Directory.CreateDirectory(plannerDirectory);
+            await File.WriteAllTextAsync(Path.Combine(implementerDirectory, "AGENT.md"), "---\nid: implementer\nname: Blob Storage Agent\ndescription: Implement changes.\nworkspaceAccessMode: workspace-write\nallowedHandoffTargets: []\n---\n\nImplement changes.\n");
+            await File.WriteAllTextAsync(Path.Combine(implementerDirectory, "resources", "guide.md"), "Build and verify the change.\n");
+            await File.WriteAllTextAsync(Path.Combine(plannerDirectory, "AGENT.md"), "---\nid: planner\nname: Cosmos Agent\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"implementer\"]\n---\n\nPlan changes.\n");
             var handler = new SyncHandler();
 
             var exit = await LoginCommand.InvokeAsync(["factory-agents", "sync", "factory-1", "--data-dir", directory], handler);
@@ -101,12 +106,15 @@ public sealed class FactoryAgentsCommandTests
             {
                 Assert.That(exit, Is.Zero);
                 Assert.That(handler.Requests, Has.Count.EqualTo(4));
-                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents"));
-                Assert.That(handler.Requests[0].Key, Is.EqualTo("secret-AIFACTORY_CREATE_AGENT_KEY"));
+                Assert.That(handler.Requests[0].Method, Is.EqualTo(HttpMethod.Put));
+                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents/implementer"));
+                Assert.That(handler.Requests[0].Key, Is.EqualTo("secret-AIFACTORY_SYNC_AGENT_KEY"));
                 Assert.That(handler.Requests[0].Body, Does.Contain("\"id\":\"implementer\""));
+                Assert.That(handler.Requests[0].Body, Does.Contain("\"path\":\"resources/guide.md\""));
+                Assert.That(handler.Requests[1].Path, Is.EqualTo("/root/api/agents/planner"));
                 Assert.That(handler.Requests[1].Body, Does.Contain("\"id\":\"planner\""));
                 Assert.That(handler.Requests[2].Method, Is.EqualTo(HttpMethod.Get));
-                Assert.That(handler.Requests[3].Body, Does.Contain("\"id\":\"implementer\""));
+                Assert.That(handler.Requests[3].Body, Does.Contain("\"definitionId\":\"implementer\""));
                 Assert.That(handler.Requests[3].Key, Is.EqualTo("secret-AIFACTORY_CREATE_FACTORY_AGENT_KEY"));
                 Assert.That(handler.Requests.Any(request => request.Body?.Contains("\"id\":\"planner\"", StringComparison.Ordinal) == true && request.Path == "/root/api/factories/factory-1/agents"), Is.False);
             });
@@ -185,7 +193,7 @@ public sealed class FactoryAgentsCommandTests
                         ? HttpStatusCode.Created
                         : HttpStatusCode.OK;
             var responseBody = request.Method == HttpMethod.Get
-                ? "[{\"id\":\"planner\",\"factoryId\":\"factory-1\",\"name\":\"Cosmos Agent\"}]"
+                ? "[{\"id\":\"abcdefgh\",\"factoryId\":\"factory-1\",\"definitionId\":\"planner\",\"name\":\"Cosmos Agent\"}]"
                 : "{}";
 
             return new HttpResponseMessage(status)

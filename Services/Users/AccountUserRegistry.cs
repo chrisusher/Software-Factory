@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using Shared.Enums;
 using Shared.Interfaces;
+using Shared.Identifiers;
 using Shared.Users;
 
 namespace Services.Users;
@@ -12,10 +13,12 @@ public sealed class AccountUserRegistry(IAccountUserRepository users, IOrganisat
 
     public async Task<AccountUserWriteResult> TryCreateAsync(AccountUser? user, CancellationToken token)
     {
-        if (!IsValid(user) || await organisations.FindAsync(user!.OrganisationId, token) is null)
+        if (user is null || !IsValid(user) || await organisations.FindAsync(user.OrganisationId, token) is null)
         {
             return AccountUserWriteResult.Invalid;
         }
+
+        user.Id = EntityIds.Create();
 
         if (await users.EmailExistsAsync(user.Email, null, token) || !await users.TryCreateAsync(user, token))
         {
@@ -42,7 +45,7 @@ public sealed class AccountUserRegistry(IAccountUserRepository users, IOrganisat
 
     public Task<bool> TryDeleteAsync(string id, CancellationToken token) => users.TryDeleteAsync(id, token);
 
-    private static bool IsValid(AccountUser? user) => user is not null && !string.IsNullOrWhiteSpace(user.Id) &&
+    private static bool IsValid(AccountUser? user) => user is not null &&
         !string.IsNullOrWhiteSpace(user.OrganisationId) && MailAddress.TryCreate(user.Email, out var address) &&
         address.Address.Equals(user.Email, StringComparison.OrdinalIgnoreCase);
 }

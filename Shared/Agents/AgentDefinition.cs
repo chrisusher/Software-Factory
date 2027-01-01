@@ -11,4 +11,11 @@ public sealed class AgentDefinition
     public string Instructions { get; init; } = string.Empty;
     public string WorkspaceAccessMode { get; init; } = string.Empty;
     public string[] AllowedHandoffTargets { get; init; } = [];
+    public AgentDefinitionResource[] Resources { get; init; } = [];
+}
+
+public sealed class AgentDefinitionResource
+{
+    public string Path { get; init; } = string.Empty;
+    public string ContentBase64 { get; init; } = string.Empty;
 }

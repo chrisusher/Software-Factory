@@ -14,7 +14,7 @@ internal static class FactoryAgentsCommand
         var syncFactoryId = new Argument<string>("factory-id");
         var dataDirectory = new Option<string>("--data-dir")
         {
-            Description = "Directory containing source-controlled agent Markdown files.",
+            Description = "Directory containing one folder per source-controlled agent.",
             DefaultValueFactory = _ => Directory.Exists("Data") ? "Data" : Path.Combine(AppContext.BaseDirectory, "Data")
         };
         var sync = new Command("sync", "Upload source-controlled agents and add missing Factory roster entries")
@@ -111,16 +111,16 @@ internal static class FactoryAgentsCommand
 
         try
         {
-            var files = Directory.GetFiles(dataDirectory, "*.md").Order(StringComparer.Ordinal).ToArray();
+            var agentDirectories = Directory.GetDirectories(dataDirectory).Order(StringComparer.Ordinal).ToArray();
 
-            if (files.Length == 0)
+            if (agentDirectories.Length == 0)
             {
                 Console.Error.WriteLine($"No agent Markdown files were found in '{dataDirectory}'.");
 
                 return 1;
             }
 
-            definitions = files.Select(path => AgentDefinitionMarkdown.Parse(File.ReadAllText(path))).ToArray();
+            definitions = agentDirectories.Select(directory => LoadDefinition(directory)).ToArray();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or FormatException or JsonException)
         {
@@ -147,13 +147,13 @@ internal static class FactoryAgentsCommand
             return 1;
         }
 
-        var createDefinitionKey = Environment.GetEnvironmentVariable("AIFACTORY_CREATE_AGENT_KEY");
+        var syncDefinitionKey = Environment.GetEnvironmentVariable("AIFACTORY_SYNC_AGENT_KEY");
         var listFactoryAgentsKey = Environment.GetEnvironmentVariable("AIFACTORY_LIST_FACTORY_AGENT_KEY");
         var createFactoryAgentKey = Environment.GetEnvironmentVariable("AIFACTORY_CREATE_FACTORY_AGENT_KEY");
 
-        if (string.IsNullOrWhiteSpace(createDefinitionKey) || string.IsNullOrWhiteSpace(listFactoryAgentsKey) || string.IsNullOrWhiteSpace(createFactoryAgentKey))
+        if (string.IsNullOrWhiteSpace(syncDefinitionKey) || string.IsNullOrWhiteSpace(listFactoryAgentsKey) || string.IsNullOrWhiteSpace(createFactoryAgentKey))
         {
-            Console.Error.WriteLine("Set AIFACTORY_CREATE_AGENT_KEY, AIFACTORY_LIST_FACTORY_AGENT_KEY, and AIFACTORY_CREATE_FACTORY_AGENT_KEY to sync agents.");
+            Console.Error.WriteLine("Set AIFACTORY_SYNC_AGENT_KEY, AIFACTORY_LIST_FACTORY_AGENT_KEY, and AIFACTORY_CREATE_FACTORY_AGENT_KEY to sync agents.");
 
             return 1;
         }
@@ -166,14 +166,14 @@ internal static class FactoryAgentsCommand
 
             foreach (var definition in definitions)
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, "api/agents")
+                using var request = new HttpRequestMessage(HttpMethod.Put, $"api/agents/{Uri.EscapeDataString(definition.Id)}")
                 {
                     Content = JsonContent.Create(definition)
                 };
-                request.Headers.Add("x-functions-key", createDefinitionKey);
+                request.Headers.Add("x-functions-key", syncDefinitionKey);
                 using var response = await client.SendAsync(request, cancellationToken);
 
-                if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Conflict)
+                if (!response.IsSuccessStatusCode)
                 {
                     Console.Error.WriteLine($"Could not upload agent '{definition.Id}' (HTTP {(int)response.StatusCode}).");
 
@@ -195,16 +195,18 @@ internal static class FactoryAgentsCommand
 
             var roster = await listResponse.Content.ReadFromJsonAsync<Agent[]>(cancellationToken: cancellationToken)
                 ?? throw new JsonException("The Factory agent API returned an empty response.");
-            var existingIds = roster.Select(agent => agent.Id).ToHashSet(StringComparer.Ordinal);
+            var existingDefinitionIds = roster.Where(agent => agent.DefinitionId is not null)
+                .Select(agent => agent.DefinitionId!)
+                .ToHashSet(StringComparer.Ordinal);
 
-            foreach (var definition in definitions.Where(definition => !existingIds.Contains(definition.Id)))
+            foreach (var definition in definitions.Where(definition => !existingDefinitionIds.Contains(definition.Id)))
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, rosterPath)
                 {
                     Content = JsonContent.Create(new Agent
                     {
-                        Id = definition.Id,
                         FactoryId = factoryId,
+                        DefinitionId = definition.Id,
                         Name = definition.Name
                     })
                 };
@@ -229,6 +231,45 @@ internal static class FactoryAgentsCommand
 
             return 1;
         }
+    }
+
+    private static AgentDefinition LoadDefinition(string agentDirectory)
+    {
+        var definitionPath = Path.Combine(agentDirectory, "AGENT.md");
+
+        if (!File.Exists(definitionPath))
+        {
+            throw new FormatException($"Agent directory '{agentDirectory}' does not contain AGENT.md.");
+        }
+
+        var definition = AgentDefinitionMarkdown.Parse(File.ReadAllText(definitionPath));
+        var folderName = Path.GetFileName(agentDirectory);
+
+        if (!string.Equals(folderName, definition.Id, StringComparison.Ordinal))
+        {
+            throw new FormatException($"Agent directory '{folderName}' must match the AGENT.md ID '{definition.Id}'.");
+        }
+
+        var resources = Directory.GetFiles(agentDirectory, "*", SearchOption.AllDirectories)
+            .Where(path => !string.Equals(path, definitionPath, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .Select(path => new AgentDefinitionResource
+            {
+                Path = Path.GetRelativePath(agentDirectory, path).Replace(Path.DirectorySeparatorChar, '/'),
+                ContentBase64 = Convert.ToBase64String(File.ReadAllBytes(path))
+            })
+            .ToArray();
+
+        return new AgentDefinition
+        {
+            Id = definition.Id,
+            Name = definition.Name,
+            Description = definition.Description,
+            Instructions = definition.Instructions,
+            WorkspaceAccessMode = definition.WorkspaceAccessMode,
+            AllowedHandoffTargets = definition.AllowedHandoffTargets,
+            Resources = resources
+        };
     }
 
     private static async Task<int> SendAsync(CliRequestOperation operation, string factoryId, string? id,

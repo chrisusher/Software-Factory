@@ -11,20 +11,17 @@ internal static class OrganisationsCommand
 {
     public static Command Create(HttpMessageHandler? handler)
     {
-        var id = new Argument<string>("id");
         var url = new Option<string>("--azure-devops-url")
         {
             Required = true
         };
         var create = new Command("create", "Create an Azure DevOps organisation")
         {
-            id,
             url
         };
         create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create, null,
             new Organisation
             {
-                Id = result.GetValue(id)!,
                 AzureDevOpsOrganisationUrl = result.GetValue(url)!
             }, handler, token));
 

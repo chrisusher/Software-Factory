@@ -45,6 +45,7 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var document = FunctionTestResponses.ReadJson(created);
         var id = document.RootElement.GetProperty("id").GetString()!;
+        Assert.That(id, Does.Match("\\A[a-z0-9]{8}\\z"));
 
         using (var stored = await client!.GetContainer(databaseName, "Repos")
             .ReadItemStreamAsync(id, new PartitionKey("repo-project")))

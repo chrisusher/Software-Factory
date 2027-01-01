@@ -5,8 +5,9 @@ Factory agents are stored in the `Agents` Cosmos container, partitioned by
 the owning factory ID in its route. The API verifies the referenced factory
 exists and does not allow an update to move an agent to another factory.
 Factory creation leaves the roster empty. Run `factory-agents sync` to upload
-the repository's `Data/*.md` definitions to Blob Storage and create any missing
-stable-ID roster rows in Cosmos.
+the repository's `Data/<agent-id>/AGENT.md` definitions and sibling resources
+to Blob Storage and create any missing roster rows in Cosmos, each linked to
+its reusable definition ID.
 
 | Request | Function | Success |
 | --- | --- | --- |

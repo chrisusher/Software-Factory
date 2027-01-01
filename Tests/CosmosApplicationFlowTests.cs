@@ -57,26 +57,29 @@ public sealed partial class CosmosIntegrationTests
             OrganisationId = "team"
         };
 
-        Assert.That((await create.Run(Request(initial), default)).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var created = await create.Run(Request(initial), default);
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var userId = ReadResponse<AccountUser>(created).Id;
+        Assert.That(userId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
         Assert.That(ReadResponse<AccountUser[]>(await list.Run(Request(new object()), default)).Single().OrganisationId, Is.EqualTo("team"));
-        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.Null);
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), userId, default)).GitHubUsername, Is.Null);
 
         var changed = new AccountUser
         {
-            Id = "user-1",
+            Id = userId,
             Email = "new@example.com",
             OrganisationId = "team",
             GitHubUsername = "octocat"
         };
-        Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await context.Users.AsNoTracking().SingleAsync(user => user.Id == "user-1")).GitHubUsername, Is.EqualTo("octocat"));
+        Assert.That((await update.Run(Request(changed), userId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await context.Users.AsNoTracking().SingleAsync(user => user.Id == userId)).GitHubUsername, Is.EqualTo("octocat"));
 
         changed.GitHubUsername = null;
         changed.Email = "newer@example.com";
-        Assert.That((await update.Run(Request(changed), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), "user-1", default)).GitHubUsername, Is.EqualTo("octocat"));
-        Assert.That((await delete.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(Request(new object()), "user-1", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That((await update.Run(Request(changed), userId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(ReadResponse<AccountUser>(await get.Run(Request(new object()), userId, default)).GitHubUsername, Is.EqualTo("octocat"));
+        Assert.That((await delete.Run(Request(new object()), userId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(Request(new object()), userId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]
