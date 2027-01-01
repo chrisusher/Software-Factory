@@ -20,7 +20,7 @@ internal static class FactoryAgentsCommand
             createFactoryId,
             createName
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post,
+        create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create,
             result.GetValue(createFactoryId)!, null,
             new Agent
             {
@@ -33,7 +33,7 @@ internal static class FactoryAgentsCommand
         {
             listFactoryId
         };
-        list.SetAction(async (result, token) => await SendAsync("List", HttpMethod.Get, result.GetValue(listFactoryId)!, null, null, handler, token));
+        list.SetAction(async (result, token) => await SendAsync(CliRequestOperation.List, result.GetValue(listFactoryId)!, null, null, handler, token));
 
         var getFactoryId = new Argument<string>("factory-id");
         var getId = new Argument<string>("id");
@@ -42,7 +42,7 @@ internal static class FactoryAgentsCommand
             getFactoryId,
             getId
         };
-        get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get,
+        get.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Read,
             result.GetValue(getFactoryId)!, result.GetValue(getId)!, null, handler, token));
 
         var updateFactoryId = new Option<string>("--factory-id")
@@ -60,7 +60,7 @@ internal static class FactoryAgentsCommand
             updateFactoryId,
             updateName
         };
-        update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put,
+        update.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Update,
             result.GetValue(updateFactoryId)!, result.GetValue(updateId)!,
             new Agent
             {
@@ -76,7 +76,7 @@ internal static class FactoryAgentsCommand
             deleteFactoryId,
             deleteId
         };
-        delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete,
+        delete.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Delete,
             result.GetValue(deleteFactoryId)!, result.GetValue(deleteId)!, null, handler, token));
 
         return new Command("factory-agents", "Manage agents belonging to factories")
@@ -89,10 +89,11 @@ internal static class FactoryAgentsCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string factoryId, string? id,
+    private static async Task<int> SendAsync(CliRequestOperation operation, string factoryId, string? id,
         Agent? agent, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
-        var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_FACTORY_AGENT_KEY";
+        var keyName = operation.GetFunctionKeyName(CliRequestResource.FactoryAgent);
+        var method = operation.GetHttpMethod();
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
 

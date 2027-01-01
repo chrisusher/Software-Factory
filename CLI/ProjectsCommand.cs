@@ -23,21 +23,21 @@ internal static class ProjectsCommand
             createOrganisationId,
             createName
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, new Project
+        create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create, null, new Project
         {
             OrganisationId = result.GetValue(createOrganisationId)!,
             AzureDevOpsProjectName = result.GetValue(createName)!
         }, handler, token));
 
         var list = new Command("list", "List Azure DevOps projects");
-        list.SetAction(async (_, token) => await SendAsync("List", HttpMethod.Get, null, null, handler, token));
+        list.SetAction(async (_, token) => await SendAsync(CliRequestOperation.List, null, null, handler, token));
 
         var getId = new Argument<string>("id");
         var get = new Command("get", "Read an Azure DevOps project")
         {
             getId
         };
-        get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get, result.GetValue(getId), null, handler, token));
+        get.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Read, result.GetValue(getId), null, handler, token));
 
         var updateId = new Argument<string>("id");
         var updateName = new Option<string>("--azure-devops-project-name")
@@ -49,7 +49,7 @@ internal static class ProjectsCommand
             updateId,
             updateName
         };
-        update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put, result.GetValue(updateId), new Project
+        update.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Update, result.GetValue(updateId), new Project
         {
             Id = result.GetValue(updateId)!,
             AzureDevOpsProjectName = result.GetValue(updateName)!
@@ -60,7 +60,7 @@ internal static class ProjectsCommand
         {
             deleteId
         };
-        delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete, result.GetValue(deleteId), null, handler, token));
+        delete.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Delete, result.GetValue(deleteId), null, handler, token));
 
         return new Command("projects", "Manage Azure DevOps projects")
         {
@@ -72,10 +72,11 @@ internal static class ProjectsCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string? id, Project? project,
+    private static async Task<int> SendAsync(CliRequestOperation operation, string? id, Project? project,
         HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
-        var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_PROJECT_KEY";
+        var keyName = operation.GetFunctionKeyName(CliRequestResource.Project);
+        var method = operation.GetHttpMethod();
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
 
