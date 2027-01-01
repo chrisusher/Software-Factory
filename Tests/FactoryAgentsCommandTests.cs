@@ -31,7 +31,9 @@ public sealed class FactoryAgentsCommandTests
     public void TearDown()
     {
         foreach (var pair in previous)
+        {
             Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        }
     }
 
     [TestCase("factory-agents", "create", "factory-1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
