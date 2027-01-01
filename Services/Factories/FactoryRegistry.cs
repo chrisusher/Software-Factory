@@ -5,7 +5,7 @@ using Shared.Interfaces;
 
 namespace Services.Factories;
 
-public sealed partial class FactoryRegistry(IFactoryRepository factories, IProjectRepository projects, IAgentRepository agents)
+public sealed partial class FactoryRegistry(IFactoryRepository factories, IProjectRepository projects)
 {
     public Task<List<Factory>> ListAsync(string projectId, CancellationToken cancellationToken) => factories.ListAsync(projectId, cancellationToken);
 
@@ -32,41 +32,6 @@ public sealed partial class FactoryRegistry(IFactoryRepository factories, IProje
 
         if (!await factories.TryCreateAsync(factory, cancellationToken))
         {
-            return false;
-        }
-
-        var initialAgents = new[]
-        {
-            new Agent
-            {
-                FactoryId = factory.Id,
-                Name = "Cosmos"
-            },
-            new Agent
-            {
-                FactoryId = factory.Id,
-                Name = "Blob Storage"
-            }
-        };
-        var createdAgents = new List<Agent>();
-
-        foreach (var agent in initialAgents)
-        {
-            agent.Id = Guid.NewGuid().ToString("N");
-
-            if (await agents.TryCreateAsync(agent, cancellationToken))
-            {
-                createdAgents.Add(agent);
-                continue;
-            }
-
-            foreach (var createdAgent in createdAgents)
-            {
-                await agents.TryDeleteAsync(factory.Id, createdAgent.Id, CancellationToken.None);
-            }
-
-            await factories.TryDeleteAsync(factory.OrganisationId, factory.ProjectId, factory.Id, CancellationToken.None);
-
             return false;
         }
 

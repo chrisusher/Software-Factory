@@ -11,6 +11,20 @@ internal static class FactoryAgentsCommand
 {
     public static Command Create(HttpMessageHandler? handler)
     {
+        var syncFactoryId = new Argument<string>("factory-id");
+        var dataDirectory = new Option<string>("--data-dir")
+        {
+            Description = "Directory containing source-controlled agent Markdown files.",
+            DefaultValueFactory = _ => Directory.Exists("Data") ? "Data" : Path.Combine(AppContext.BaseDirectory, "Data")
+        };
+        var sync = new Command("sync", "Upload source-controlled agents and add missing Factory roster entries")
+        {
+            syncFactoryId,
+            dataDirectory
+        };
+        sync.SetAction(async (result, token) => await SyncAsync(
+            result.GetValue(syncFactoryId)!, result.GetValue(dataDirectory)!, handler, token));
+
         var createFactoryId = new Argument<string>("factory-id");
         var createName = new Option<string>("--name")
         {
@@ -82,12 +96,139 @@ internal static class FactoryAgentsCommand
 
         return new Command("factory-agents", "Manage agents belonging to factories")
         {
+            sync,
             create,
             list,
             get,
             update,
             delete
         };
+    }
+
+    private static async Task<int> SyncAsync(string factoryId, string dataDirectory, HttpMessageHandler? handler, CancellationToken cancellationToken)
+    {
+        AgentDefinition[] definitions;
+
+        try
+        {
+            var files = Directory.GetFiles(dataDirectory, "*.md").Order(StringComparer.Ordinal).ToArray();
+
+            if (files.Length == 0)
+            {
+                Console.Error.WriteLine($"No agent Markdown files were found in '{dataDirectory}'.");
+
+                return 1;
+            }
+
+            definitions = files.Select(path => AgentDefinitionMarkdown.Parse(File.ReadAllText(path))).ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or FormatException or JsonException)
+        {
+            Console.Error.WriteLine($"Cannot load agent definitions from '{dataDirectory}': {exception.Message}");
+
+            return 1;
+        }
+
+        if (definitions.Select(definition => definition.Id).Distinct(StringComparer.Ordinal).Count() != definitions.Length)
+        {
+            Console.Error.WriteLine("Agent Markdown files must have unique IDs.");
+
+            return 1;
+        }
+
+        var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
+
+        if (!Uri.TryCreate(apiUrl, UriKind.Absolute, out var api) ||
+            !(api.Scheme == Uri.UriSchemeHttps || (api.Scheme == Uri.UriSchemeHttp && api.IsLoopback)) ||
+            !string.IsNullOrEmpty(api.UserInfo) || !string.IsNullOrEmpty(api.Query) || !string.IsNullOrEmpty(api.Fragment))
+        {
+            Console.Error.WriteLine("AIFACTORY_API_URL must be an absolute HTTPS URL (HTTP is allowed for localhost).");
+
+            return 1;
+        }
+
+        var createDefinitionKey = Environment.GetEnvironmentVariable("AIFACTORY_CREATE_AGENT_KEY");
+        var listFactoryAgentsKey = Environment.GetEnvironmentVariable("AIFACTORY_LIST_FACTORY_AGENT_KEY");
+        var createFactoryAgentKey = Environment.GetEnvironmentVariable("AIFACTORY_CREATE_FACTORY_AGENT_KEY");
+
+        if (string.IsNullOrWhiteSpace(createDefinitionKey) || string.IsNullOrWhiteSpace(listFactoryAgentsKey) || string.IsNullOrWhiteSpace(createFactoryAgentKey))
+        {
+            Console.Error.WriteLine("Set AIFACTORY_CREATE_AGENT_KEY, AIFACTORY_LIST_FACTORY_AGENT_KEY, and AIFACTORY_CREATE_FACTORY_AGENT_KEY to sync agents.");
+
+            return 1;
+        }
+
+        try
+        {
+            using var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+            client.BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+
+            foreach (var definition in definitions)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, "api/agents")
+                {
+                    Content = JsonContent.Create(definition)
+                };
+                request.Headers.Add("x-functions-key", createDefinitionKey);
+                using var response = await client.SendAsync(request, cancellationToken);
+
+                if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Conflict)
+                {
+                    Console.Error.WriteLine($"Could not upload agent '{definition.Id}' (HTTP {(int)response.StatusCode}).");
+
+                    return 1;
+                }
+            }
+
+            var rosterPath = $"api/factories/{Uri.EscapeDataString(factoryId)}/agents";
+            using var listRequest = new HttpRequestMessage(HttpMethod.Get, rosterPath);
+            listRequest.Headers.Add("x-functions-key", listFactoryAgentsKey);
+            using var listResponse = await client.SendAsync(listRequest, cancellationToken);
+
+            if (!listResponse.IsSuccessStatusCode)
+            {
+                Console.Error.WriteLine($"Could not read Factory '{factoryId}' roster (HTTP {(int)listResponse.StatusCode}).");
+
+                return 1;
+            }
+
+            var roster = await listResponse.Content.ReadFromJsonAsync<Agent[]>(cancellationToken: cancellationToken)
+                ?? throw new JsonException("The Factory agent API returned an empty response.");
+            var existingIds = roster.Select(agent => agent.Id).ToHashSet(StringComparer.Ordinal);
+
+            foreach (var definition in definitions.Where(definition => !existingIds.Contains(definition.Id)))
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, rosterPath)
+                {
+                    Content = JsonContent.Create(new Agent
+                    {
+                        Id = definition.Id,
+                        FactoryId = factoryId,
+                        Name = definition.Name
+                    })
+                };
+                request.Headers.Add("x-functions-key", createFactoryAgentKey);
+                using var response = await client.SendAsync(request, cancellationToken);
+
+                if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Conflict)
+                {
+                    Console.Error.WriteLine($"Could not add agent '{definition.Id}' to Factory '{factoryId}' (HTTP {(int)response.StatusCode}).");
+
+                    return 1;
+                }
+            }
+
+            Console.WriteLine($"Synced {definitions.Length} agent definitions and Factory '{factoryId}' roster entries.");
+
+            return 0;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or JsonException or TaskCanceledException or FormatException)
+        {
+            Console.Error.WriteLine($"Agent sync failed: {exception.Message}");
+
+            return 1;
+        }
     }
 
     private static async Task<int> SendAsync(CliRequestOperation operation, string factoryId, string? id,

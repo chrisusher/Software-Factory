@@ -44,11 +44,11 @@ public sealed partial class CosmosIntegrationTests
         var update = new UpdateFactoryAgent(registry);
         var delete = new DeleteFactoryAgent(registry);
 
-        var created = await create.Run(FunctionTestResponses.Request("{\"factoryId\":\"factory-1\",\"name\":\"Builder\"}"), "factory-1", default);
+        var created = await create.Run(FunctionTestResponses.Request("{\"id\":\"planner\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}"), "factory-1", default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var createdJson = FunctionTestResponses.ReadJson(created);
         var id = createdJson.RootElement.GetProperty("id").GetString()!;
-        Assert.That(Guid.TryParseExact(id, "N", out _), Is.True);
+        Assert.That(id, Is.EqualTo("planner"));
 
         var container = client!.GetContainer(databaseName, "Agents");
         using (var stored = await container.ReadItemStreamAsync(id, new PartitionKey("factory-1")))

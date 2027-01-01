@@ -71,6 +71,7 @@ internal static class AgentsCommand
         var definition = new AgentDefinition
         {
             Id = id,
+            Name = id,
             Description = description,
             Instructions = instructions,
             WorkspaceAccessMode = access,

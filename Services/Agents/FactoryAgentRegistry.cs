@@ -18,12 +18,16 @@ public sealed class FactoryAgentRegistry(IAgentRepository agents, IFactoryReposi
     public async Task<bool> TryCreateAsync(string factoryId, Agent? agent, CancellationToken cancellationToken)
     {
         if (agent is null || agent.FactoryId != factoryId || string.IsNullOrWhiteSpace(agent.Name) ||
+            (!string.IsNullOrEmpty(agent.Id) && agent.Id.Any(character => !char.IsAsciiLetterOrDigit(character) && character != '-')) ||
             await factories.FindByIdAsync(factoryId, cancellationToken) is null)
         {
             return false;
         }
 
-        agent.Id = Guid.NewGuid().ToString("N");
+        if (string.IsNullOrWhiteSpace(agent.Id))
+        {
+            agent.Id = Guid.NewGuid().ToString("N");
+        }
 
         return await agents.TryCreateAsync(agent, cancellationToken);
     }

@@ -11,7 +11,7 @@ public sealed class FactoryAgentsCommandTests
 {
     private static readonly string[] KeyNames =
     [
-        "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
+        "AIFACTORY_CREATE_AGENT_KEY", "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
         "AIFACTORY_UPDATE_FACTORY_AGENT_KEY", "AIFACTORY_DELETE_FACTORY_AGENT_KEY", "AIFACTORY_API_URL"
     ];
 
@@ -83,6 +83,40 @@ public sealed class FactoryAgentsCommandTests
         }
     }
 
+    [Test]
+    public async Task Sync_UploadsMarkdownAndCreatesOnlyMissingFactoryAgents()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory, "implementer.md"), "---\nid: implementer\nname: Blob Storage Agent\ndescription: Implement changes.\nworkspaceAccessMode: workspace-write\nallowedHandoffTargets: []\n---\n\nImplement changes.\n");
+            await File.WriteAllTextAsync(Path.Combine(directory, "planner.md"), "---\nid: planner\nname: Cosmos Agent\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"implementer\"]\n---\n\nPlan changes.\n");
+            var handler = new SyncHandler();
+
+            var exit = await LoginCommand.InvokeAsync(["factory-agents", "sync", "factory-1", "--data-dir", directory], handler);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exit, Is.Zero);
+                Assert.That(handler.Requests, Has.Count.EqualTo(4));
+                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents"));
+                Assert.That(handler.Requests[0].Key, Is.EqualTo("secret-AIFACTORY_CREATE_AGENT_KEY"));
+                Assert.That(handler.Requests[0].Body, Does.Contain("\"id\":\"implementer\""));
+                Assert.That(handler.Requests[1].Body, Does.Contain("\"id\":\"planner\""));
+                Assert.That(handler.Requests[2].Method, Is.EqualTo(HttpMethod.Get));
+                Assert.That(handler.Requests[3].Body, Does.Contain("\"id\":\"implementer\""));
+                Assert.That(handler.Requests[3].Key, Is.EqualTo("secret-AIFACTORY_CREATE_FACTORY_AGENT_KEY"));
+                Assert.That(handler.Requests.Any(request => request.Body?.Contains("\"id\":\"planner\"", StringComparison.Ordinal) == true && request.Path == "/root/api/factories/factory-1/agents"), Is.False);
+            });
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private sealed class FactoryAgentHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
     {
         public HttpMethod? Method
@@ -131,6 +165,32 @@ public sealed class FactoryAgentsCommandTests
             return new HttpResponseMessage(status)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+
+    private sealed class SyncHandler : HttpMessageHandler
+    {
+        public List<(HttpMethod Method, string Path, string Key, string? Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            var key = request.Headers.GetValues("x-functions-key").Single();
+            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add((request.Method, path, key, body));
+            var status = request.Method == HttpMethod.Post && path == "/root/api/agents" && Requests.Count == 2
+                ? HttpStatusCode.Conflict
+                    : request.Method == HttpMethod.Post
+                        ? HttpStatusCode.Created
+                        : HttpStatusCode.OK;
+            var responseBody = request.Method == HttpMethod.Get
+                ? "[{\"id\":\"planner\",\"factoryId\":\"factory-1\",\"name\":\"Cosmos Agent\"}]"
+                : "{}";
+
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
             };
         }
     }

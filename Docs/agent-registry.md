@@ -1,6 +1,6 @@
 # Agent registry API
 
-The registry shares reusable agent definitions across repositories. Aspire and the development Bicep template provision a private `agent-definitions` Blob Storage container. Each definition, including its instructions and handoff configuration, is stored as one JSON blob named `{id}.json`. Agent definitions are not stored in Cosmos DB. The API requires `ConnectionStrings:Storage` or `AzureWebJobsStorage` to access the container.
+The registry shares reusable agent definitions across repositories. Aspire and the development Bicep template provision a private `agent-definitions` Blob Storage container. Each definition, including its instructions and handoff configuration, is stored as a Markdown blob named `{id}.md`. Agent definitions are not stored in Cosmos DB. The API requires `ConnectionStrings:Storage` or `AzureWebJobsStorage` to access the container.
 
 | Request | Azure Function | Success |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ The registry shares reusable agent definitions across repositories. Aspire and t
 
 Send the key for the named function in the `x-functions-key` header. In Azure, use each function's own key from its **Function keys** page. Give registry consumers the `ListAgents` key and give agent authors the `CreateAgent` key. Host-level keys grant access to both operations. For local authorization checks, start Azure Functions Core Tools with `--enableAuth`.
 
-The read-only `planner` and workspace-write `implementer` are built into every registry response. The planner can hand off to the implementer. Their IDs are reserved.
+The repository's initial definitions live as Markdown files in `Data/`. The CLI sync command reads those files, registers their definitions in Blob Storage, and adds missing roster entries to the selected Factory in Cosmos. The registry API lists only definitions stored in Blob; it does not synthesize built-in definitions.
 
 Send a JSON object to create a definition.
 
@@ -35,6 +35,9 @@ Set `AIFACTORY_API_URL` to the API base URL (defaults to `http://localhost:7071/
 aifactory agents list
 aifactory agents create reviewer --description "Review changes" \
   --instructions-file ./reviewer.md --access read-only --handoff-to implementer
+aifactory factory-agents sync factory-id
 ```
 
 Repeat `--handoff-to` for multiple targets. The list shows each ID, access mode, and description. The registry validates IDs and handoff targets. The complete definition is uploaded by the registry API to Blob Storage; the CLI does not need storage credentials.
+
+`factory-agents sync` reads `Data/*.md` (or `--data-dir`), uploads each definition through the registry API, then creates a Cosmos roster row for each definition ID that is not already present for the selected Factory. It requires the create-agent, list-factory-agent, and create-factory-agent function keys. Each Markdown file has YAML-style front matter for `id`, `name`, `description`, `workspaceAccessMode`, and `allowedHandoffTargets` (a JSON array), followed by the agent instructions as Markdown.

@@ -33,9 +33,10 @@ public sealed class AgentRegistryTests
         """;
 
     [Test]
-    public async Task List_StoredDefinitions_ReturnsBuiltInsAndBlobDefinitions()
+    public async Task List_ReturnsDefinitionsStoredInBlobRepository()
     {
         var repository = new MemoryAgentDefinitionRepository();
+        repository.Items["implementer"] = Definition("implementer");
         var functions = CreateFunctions(repository);
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -50,11 +51,7 @@ public sealed class AgentRegistryTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(agents.Keys, Is.EquivalentTo(new[] { "planner", "implementer", "reviewer" }));
-            Assert.That(agents["planner"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
-            Assert.That(agents["planner"].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
-            Assert.That(agents["implementer"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("workspace-write"));
-            Assert.That(agents["implementer"].GetProperty("allowedHandoffTargets").GetArrayLength(), Is.Zero);
+            Assert.That(agents.Keys, Is.EquivalentTo(new[] { "implementer", "reviewer" }));
             Assert.That(agents["reviewer"].GetProperty("description").GetString(), Is.EqualTo("Review the changes"));
             Assert.That(agents["reviewer"].GetProperty("instructions").GetString(), Is.EqualTo("Inspect the diff.\nCheck the tests."));
             Assert.That(agents["reviewer"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
@@ -122,6 +119,13 @@ public sealed class AgentRegistryTests
     public async Task Create_DuplicateIds_ReturnsConflict(string id)
     {
         var repository = new MemoryAgentDefinitionRepository();
+        repository.Items["implementer"] = Definition("implementer");
+
+        if (id is "planner" or "implementer")
+        {
+            repository.Items[id] = Definition(id);
+        }
+
         var functions = CreateFunctions(repository);
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
@@ -239,7 +243,7 @@ public sealed class AgentRegistryTests
     private sealed class FailingAgentDefinitionRepository : IAgentDefinitionRepository
     {
         public Task<List<AgentDefinition>> ListAsync(CancellationToken cancellationToken) => Task.FromResult(new List<AgentDefinition>());
-        public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> ExistsAsync(string id, CancellationToken cancellationToken) => Task.FromResult(id == "implementer");
         public Task<bool> TryCreateAsync(AgentDefinition definition, CancellationToken cancellationToken) =>
             Task.FromException<bool>(new IOException("Blob Storage is unavailable."));
     }

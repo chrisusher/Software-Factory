@@ -9,31 +9,9 @@ public sealed record AgentCreationResult(AgentCreationStatus Status, string? Err
 
 public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
 {
-    private const string PlannerId = "planner";
-    private const string ImplementerId = "implementer";
-
     public async Task<IReadOnlyList<AgentDefinition>> ListAsync(CancellationToken cancellationToken)
     {
         var agents = await repository.ListAsync(cancellationToken);
-
-        agents.AddRange(
-        [
-            new AgentDefinition
-            {
-                Id = PlannerId,
-                Description = "Inspect the repository and prepare an implementation brief.",
-                Instructions = "Inspect the repository and original work item. Identify the affected code and relevant conventions, clarify the expected behavior and acceptance criteria, and decide whether to complete, report a blocker, or hand an implementation brief to implementer.",
-                WorkspaceAccessMode = AgentDefinition.ReadOnly,
-                AllowedHandoffTargets = [ImplementerId]
-            },
-            new AgentDefinition
-            {
-                Id = ImplementerId,
-                Description = "Implement the work item and verify the changes.",
-                Instructions = "Use the original work item and handoff brief to implement the requested change. Follow repository guidance, run the relevant checks, and report the changes, verification results, and any blockers.",
-                WorkspaceAccessMode = AgentDefinition.WorkspaceWrite
-            }
-        ]);
 
         return agents.OrderBy(agent => agent.Id, StringComparer.Ordinal).ToArray();
     }
@@ -47,14 +25,14 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
             return new(AgentCreationStatus.Invalid, validationError);
         }
 
-        if (IsBuiltIn(definition.Id) || await repository.ExistsAsync(definition.Id, cancellationToken))
+        if (await repository.ExistsAsync(definition.Id, cancellationToken))
         {
             return Duplicate(definition.Id);
         }
 
         foreach (var target in definition.AllowedHandoffTargets)
         {
-            if (!IsBuiltIn(target) && !await repository.ExistsAsync(target, cancellationToken))
+            if (!await repository.ExistsAsync(target, cancellationToken))
             {
                 return new(AgentCreationStatus.Invalid, $"Unknown handoff target '{target}'.");
             }
@@ -103,8 +81,6 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
 
         return null;
     }
-
-    private static bool IsBuiltIn(string id) => id is PlannerId or ImplementerId;
 
     private static AgentCreationResult Duplicate(string id) =>
         new(AgentCreationStatus.Duplicate, $"Agent '{id}' already exists.");

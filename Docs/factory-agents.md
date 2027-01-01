@@ -3,8 +3,10 @@
 Factory agents are stored in the `Agents` Cosmos container, partitioned by
 `/FactoryId`. Their identity is `(FactoryId, Id)`, so each CRUD request includes
 the owning factory ID in its route. The API verifies the referenced factory
-exists and does not allow an update to move an agent to another factory. Every
-new Factory starts with a Cosmos agent and a Blob Storage agent in its roster.
+exists and does not allow an update to move an agent to another factory.
+Factory creation leaves the roster empty. Run `factory-agents sync` to upload
+the repository's `Data/*.md` definitions to Blob Storage and create any missing
+stable-ID roster rows in Cosmos.
 
 | Request | Function | Success |
 | --- | --- | --- |
@@ -22,8 +24,13 @@ The CLI calls the Functions API and does not connect to Cosmos DB.
 
 ```sh
 aifactory factory-agents create factory-id --name "Build agent"
+aifactory factory-agents sync factory-id
 aifactory factory-agents list factory-id
 aifactory factory-agents get factory-id agent-id
 aifactory factory-agents update agent-id --factory-id factory-id --name "Build agent v2"
 aifactory factory-agents delete factory-id agent-id
 ```
+
+Sync also requires `AIFACTORY_CREATE_AGENT_KEY` for the Blob-backed definition
+registry. Pass `--data-dir` to use a different directory of agent Markdown
+files.

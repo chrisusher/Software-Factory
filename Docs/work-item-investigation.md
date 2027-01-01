@@ -14,7 +14,7 @@ The investigation runs Codex with `gpt-6.1-terra` and high reasoning effort. The
 
 ## Setup
 
-Before wiring Azure DevOps, deploy the API and Cosmos containers, publish the CLI, and configure the agent registry. The registry's built-in `planner` can hand off to `implementer`; see [agent registry setup](agent-registry.md) to add or change agents. The pipeline uses Docker Cloud for its sandbox; see [implementation sandbox details](implementation-sandbox.md) for the runner and sandbox requirements.
+Before wiring Azure DevOps, deploy the API and Cosmos containers, publish the CLI, and configure the agent registry. Sync the repository's `Data/*.md` definitions to Blob Storage and the Factory roster with `aifactory factory-agents sync <factory-id>`; see [agent registry setup](agent-registry.md). The pipeline uses Docker Cloud for its sandbox; see [implementation sandbox details](implementation-sandbox.md) for the runner and sandbox requirements.
 
 Deploy the Bicep environment and use its `buildsUrl` output. Publish and upload the CLI before running a pipeline (replace ACCOUNT with the deployment's storage account). The script requires PowerShell, .NET, `tar`, and a signed-in Azure CLI:
 
@@ -41,7 +41,7 @@ The webhook uses HTTP Basic credentials. The username and password supplied to s
 Run this after setup with a non-production project, a disposable repository branch, and a fresh work item. A fresh item matters because webhook claims are permanent and a previously claimed trigger is not queued again.
 
 1. Confirm the Function settings include the organization, project ID, pipeline ID, PAT, and matching webhook username and password. Confirm the pipeline variables from the prerequisites are present, with secrets marked secret, and that the CLI build URL serves the newly published archive.
-2. Confirm the `planner` and `implementer` definitions appear in `aifactory agents list`, and that the planner is allowed to hand off to implementer. If testing custom agents, use the registry API or CLI to create them first; see [agent registry setup](agent-registry.md).
+2. Confirm the `planner` and `implementer` definitions appear in `aifactory agents list`, and that the planner is allowed to hand off to implementer. Use the registry API or CLI to add custom definitions; see [agent registry setup](agent-registry.md).
 3. Create a fresh work item with a small, one-sentence requirement whose change is safe to discard. Add the `ai-factory` tag and check the service-hook delivery, Function logs, and pipeline run.
 4. Verify the planner hands off to implementer, both agents run in the configured sandbox, and the implementation produces a non-empty diff. Confirm the configured verification command succeeds before publication.
 5. Verify the pipeline publishes a draft PR from `ai-factory/work-item-<id>` into the configured target branch, links that PR on the work item, and posts the verification summary. Check that the work item has the completed status tag and that the PR contains the expected diff.

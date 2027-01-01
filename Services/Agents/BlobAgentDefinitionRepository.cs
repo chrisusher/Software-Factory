@@ -2,15 +2,13 @@ using Azure;
 using Azure.Storage.Blobs;
 using Shared.Agents;
 using Shared.Interfaces;
-using System.Text.Json;
 
 namespace Services.Agents;
 
 public sealed class BlobAgentDefinitionRepository(BlobServiceClient client) : IAgentDefinitionRepository
 {
     private const string ContainerName = "agent-definitions";
-    private const string DefinitionExtension = ".json";
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const string DefinitionExtension = ".md";
 
     public async Task<List<AgentDefinition>> ListAsync(CancellationToken cancellationToken)
     {
@@ -25,9 +23,7 @@ public sealed class BlobAgentDefinitionRepository(BlobServiceClient client) : IA
             }
 
             var download = await container.GetBlobClient(blob.Name).DownloadContentAsync(cancellationToken);
-            var definition = download.Value.Content.ToObjectFromJson<AgentDefinition>(JsonOptions)
-                ?? throw new JsonException($"Agent definition blob '{blob.Name}' was empty.");
-            definitions.Add(definition);
+            definitions.Add(AgentDefinitionMarkdown.Parse(download.Value.Content.ToString()));
         }
 
         return definitions;
@@ -48,7 +44,7 @@ public sealed class BlobAgentDefinitionRepository(BlobServiceClient client) : IA
 
         try
         {
-            await blob.UploadAsync(BinaryData.FromObjectAsJson(definition, JsonOptions), overwrite: false, cancellationToken);
+            await blob.UploadAsync(BinaryData.FromString(AgentDefinitionMarkdown.Format(definition)), overwrite: false, cancellationToken);
 
             return true;
         }
