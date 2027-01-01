@@ -19,7 +19,8 @@ Organisation Functions and CLI to address an organisation.
 
 | Entity | Container | Partition key | Relationships |
 | --- | --- | --- | --- |
-| `AgentDefinition` | `AgentDefinitions` | `/id` | Allowed handoff targets refer to other agent identifiers. |
+| `AgentDefinition` | `AgentDefinitions` | `/id` | Allowed handoff targets refer to other agent-definition identifiers. |
+| `Agent` | `Agents` | `/FactoryId` | Belongs to one `Factory`, identified by `FactoryId` and `Id`. |
 | `DeviceLoginSession` | `DeviceSessions` | `/id` | A session belongs to an account user and expires after ten minutes. |
 | `LoginToken` | `Tokens` | `/userId` | A token belongs to one account user. |
 | `AccountUser` | `Users` | `/id` | Belongs to one `Organisation` through `OrganisationId`; owns device login sessions and tokens. |
@@ -83,3 +84,21 @@ duplicate ID in either container.
 | `OrganisationId` | Identifier of the organisation that owns the project | `OrganisationId` |
 | `ProjectId` | Identifier of the owning project | `ProjectId`; partition key |
 | `Name` | Factory display name | `Name` |
+
+## Agent
+
+An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of
+an existing `Factory`; the registry validates that reference on create, update,
+and delete. Agents are stored in their own `Agents` container, partitioned by
+`/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The
+API generates a GUID for every new agent. Agent routes are nested under the
+factory: `/factories/{factoryId}/agents` and
+`/factories/{factoryId}/agents/{id}`. This entity is distinct from
+`AgentDefinition`, which stores reusable workflow configuration in the
+`AgentDefinitions` container.
+
+| Property | Meaning | Cosmos storage |
+| --- | --- | --- |
+| `Id` | Stable AI Factory identifier for the agent | `id` |
+| `FactoryId` | Identifier of the owning factory | `FactoryId`; partition key |
+| `Name` | Agent display name | `Name` |

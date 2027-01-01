@@ -43,6 +43,11 @@ var containers = [
     ttl: null
   }
   {
+    name: 'Agents'
+    partitionKey: '/FactoryId'
+    ttl: null
+  }
+  {
     name: 'DeviceSessions'
     partitionKey: '/id'
     ttl: 600

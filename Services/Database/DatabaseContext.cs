@@ -20,6 +20,7 @@ public class DatabaseContext : DbContext
     }
 
     public DbSet<AgentDefinition> AgentDefinitions => Set<AgentDefinition>();
+    public DbSet<Agent> Agents => Set<Agent>();
     public DbSet<DeviceLoginSession> DeviceSessions => Set<DeviceLoginSession>();
     public DbSet<Factory> Factories => Set<Factory>();
     public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -43,6 +44,17 @@ public class DatabaseContext : DbContext
         agent.Ignore(x => x.Instructions);
         agent.Property(x => x.WorkspaceAccessMode).ToJsonProperty("workspaceAccessMode");
         agent.PrimitiveCollection(x => x.AllowedHandoffTargets).ToJsonProperty("allowedHandoffTargets");
+
+        var factoryAgent = modelBuilder.Entity<Agent>();
+        factoryAgent.ToContainer("Agents");
+        factoryAgent.HasNoDiscriminator();
+        factoryAgent.HasKey(x => new
+        {
+            x.FactoryId,
+            x.Id
+        });
+        factoryAgent.HasPartitionKey(x => x.FactoryId);
+        factoryAgent.Property(x => x.Id).ToJsonProperty("id");
 
         var session = modelBuilder.Entity<DeviceLoginSession>();
         session.ToContainer("DeviceSessions");

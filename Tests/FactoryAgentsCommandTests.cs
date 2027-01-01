@@ -1,0 +1,99 @@
+using System.Net;
+using System.Text;
+using CLI;
+using NUnit.Framework;
+
+namespace Tests;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class FactoryAgentsCommandTests
+{
+    private static readonly string[] KeyNames =
+    [
+        "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
+        "AIFACTORY_UPDATE_FACTORY_AGENT_KEY", "AIFACTORY_DELETE_FACTORY_AGENT_KEY", "AIFACTORY_API_URL"
+    ];
+
+    private readonly Dictionary<string, string?> previous = [];
+
+    [SetUp]
+    public void SetUp()
+    {
+        foreach (var name in KeyNames)
+        {
+            previous[name] = Environment.GetEnvironmentVariable(name);
+            Environment.SetEnvironmentVariable(name, name == "AIFACTORY_API_URL" ? "https://example.test/root/" : $"secret-{name}");
+        }
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        foreach (var pair in previous)
+        {
+            Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+        }
+    }
+
+    [TestCase("factory-agents", "create", "factory-1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
+    [TestCase("factory-agents", "list", "factory-1", HttpMethodType.Get, "api/factories/factory-1/agents", "LIST")]
+    [TestCase("factory-agents", "get", "factory-1", "agent-1", HttpMethodType.Get, "api/factories/factory-1/agents/agent-1", "READ")]
+    [TestCase("factory-agents", "update", "agent-1", "--factory-id", "factory-1", "--name", "Builder Next", HttpMethodType.Put, "api/factories/factory-1/agents/agent-1", "UPDATE")]
+    [TestCase("factory-agents", "delete", "factory-1", "agent-1", HttpMethodType.Delete, "api/factories/factory-1/agents/agent-1", "DELETE")]
+    public async Task Command_FactoryAgentOperation_SendsHttpRequest(params object[] values)
+    {
+        var method = (HttpMethodType)values[^3];
+        var path = (string)values[^2];
+        var operation = (string)values[^1];
+        var args = values[..^3].Cast<string>().ToArray();
+        var handler = new FactoryAgentHandler(method, path, $"secret-AIFACTORY_{operation}_FACTORY_AGENT_KEY");
+        var exitCode = await LoginCommand.InvokeAsync(args, handler);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exitCode, Is.Zero);
+            Assert.That(handler.Uri, Is.EqualTo($"https://example.test/root/{path}"));
+            Assert.That(handler.Key, Is.EqualTo($"secret-AIFACTORY_{operation}_FACTORY_AGENT_KEY"));
+        });
+    }
+
+    private sealed class FactoryAgentHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
+    {
+        public string? Uri
+        {
+            get; private set;
+        }
+        public string? Key
+        {
+            get; private set;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Uri = request.RequestUri!.ToString();
+            Key = request.Headers.GetValues("x-functions-key").Single();
+            Assert.That(Uri, Does.EndWith(expectedPath));
+            Assert.That(Key, Is.EqualTo(expectedKey));
+            var status = expectedMethod switch
+            {
+                HttpMethodType.Delete => HttpStatusCode.NoContent,
+                HttpMethodType.Post => HttpStatusCode.Created,
+                _ => HttpStatusCode.OK
+            };
+            var body = expectedMethod switch
+            {
+                HttpMethodType.Get when request.RequestUri!.AbsolutePath.EndsWith("/agents", StringComparison.Ordinal) => "[]",
+                HttpMethodType.Get => "{\"id\":\"agent-1\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}",
+                HttpMethodType.Post => "{\"id\":\"agent-created\"}",
+                _ => "{}"
+            };
+            await Task.CompletedTask;
+
+            return new HttpResponseMessage(status)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+}

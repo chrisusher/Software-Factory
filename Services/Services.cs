@@ -119,12 +119,14 @@ public static class Services
         services.AddScoped<WorkItemTriggerService>();
         services.AddScoped<AzureDevOpsWorkItemProvider>();
         services.AddScoped<IAgentDefinitionRepository, EfAgentDefinitionRepository>();
+        services.AddScoped<IAgentRepository, EfAgentRepository>();
         services.AddScoped<IFactoryRepository, EfFactoryRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
         services.AddScoped<IProjectRepository, EfProjectRepository>();
         services.AddScoped<IAccountUserRepository, EfAccountUserRepository>();
         services.AddScoped<AccountUserRegistry>();
         services.AddScoped<FactoryRegistry>();
+        services.AddScoped<FactoryAgentRegistry>();
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<ProjectRegistry>();
         services.AddScoped<IAgentInstructionsStore>(serviceProvider =>

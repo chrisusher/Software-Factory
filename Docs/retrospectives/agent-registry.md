@@ -70,3 +70,13 @@ following candidates address those recurring review findings.
    runs the build and formatting verification. Integrate C# diagnostics there
    and run the Bicep ordering check in CI. Verify that each check fails on its
    corresponding original mistake and passes on this PR's corrections.
+
+## Factory-owned agents (PR #33)
+
+- **Match the test provider to the persistence boundary.** The initial `FactoryAgentFunctionsTests` used EF InMemory for a Function flow backed by `DatabaseContext`.
+  That covered registry behavior but skipped Cosmos serialization and partition enforcement.
+  After review, the test moved into the existing `CosmosIntegrationTests` Testcontainers fixture and reads the created and updated item from the `Agents` container using its `/FactoryId` partition key.
+  For tests of Cosmos-backed repository and Function flows, use this emulator fixture and assert storage behavior at the Cosmos boundary. Reserve EF InMemory for tests whose behavior does not rely on Cosmos persistence semantics.
+- **Prepare fresh worktrees before no-restore verification.** The first required build in this worktree failed because NuGet assets were absent and the generated Functions extensions project had not been restored.
+  CI already restores `AI-Factory.slnx` and then `API/API.csproj` before running no-restore commands.
+  Update the repo-verification skill to document those restore steps for a fresh checkout, then keep its build, formatter, and test sequence unchanged.
