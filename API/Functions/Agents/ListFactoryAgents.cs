@@ -9,12 +9,11 @@ public sealed class ListFactoryAgents(FactoryAgentRegistry registry)
 {
     [Function("ListFactoryAgents")]
     public async Task<HttpResponseData> Run(
-        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "projects/{projectId}/factories/{factoryId}/agents")] HttpRequestData request,
-        string projectId,
+        [HttpTrigger(AuthorizationLevel.Function, "get", Route = "factories/{factoryId}/agents")] HttpRequestData request,
         string factoryId,
         CancellationToken cancellationToken)
     {
-        var agents = await registry.ListAsync(projectId, factoryId, cancellationToken);
+        var agents = await registry.ListAsync(factoryId, cancellationToken);
 
         return agents is null
             ? HttpResponses.Empty(request, HttpStatusCode.NotFound)

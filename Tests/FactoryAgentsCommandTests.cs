@@ -39,7 +39,7 @@ public sealed class FactoryAgentsCommandTests
 
     [TestCase("factory-agents", "create", "factory-1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
     [TestCase("factory-agents", "create", "factory-1", "--name", "Cosmos Agent", "--kind", "cosmos", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
-    [TestCase("factory-agents", "list", "project-1", "factory-1", HttpMethodType.Get, "api/projects/project-1/factories/factory-1/agents", "LIST")]
+    [TestCase("factory-agents", "list", "factory-1", HttpMethodType.Get, "api/factories/factory-1/agents", "LIST")]
     [TestCase("factory-agents", "get", "factory-1", "agent-1", HttpMethodType.Get, "api/factories/factory-1/agents/agent-1", "READ")]
     [TestCase("factory-agents", "update", "agent-1", "--factory-id", "factory-1", "--name", "Builder Next", HttpMethodType.Put, "api/factories/factory-1/agents/agent-1", "UPDATE")]
     [TestCase("factory-agents", "delete", "factory-1", "agent-1", HttpMethodType.Delete, "api/factories/factory-1/agents/agent-1", "DELETE")]

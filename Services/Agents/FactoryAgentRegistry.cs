@@ -5,15 +5,12 @@ namespace Services.Agents;
 
 public sealed class FactoryAgentRegistry(IAgentRepository agents, IFactoryRepository factories)
 {
-    public async Task<List<Agent>?> ListAsync(string projectId, string factoryId, CancellationToken cancellationToken)
+    public async Task<List<Agent>?> ListAsync(string factoryId, CancellationToken cancellationToken)
     {
         var factory = await factories.FindByIdAsync(factoryId, cancellationToken);
 
-        return factory?.ProjectId == projectId ? await agents.ListAsync(factoryId, cancellationToken) : null;
+        return factory is null ? null : await agents.ListAsync(factoryId, cancellationToken);
     }
-
-    public Task<List<Agent>> ListAsync(string factoryId, CancellationToken cancellationToken) =>
-        agents.ListAsync(factoryId, cancellationToken);
 
     public Task<Agent?> FindAsync(string factoryId, string id, CancellationToken cancellationToken) =>
         agents.FindAsync(factoryId, id, cancellationToken);

@@ -1,5 +1,8 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
+using Microsoft.Azure.Functions.Worker;
+using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Azure.Cosmos;
 using NUnit.Framework;
 using API.Functions.Agents;
@@ -13,6 +16,15 @@ namespace Tests;
 
 public sealed partial class CosmosIntegrationTests
 {
+    [Test]
+    public void ListFactoryAgents_UsesFactoryOwnedRoute()
+    {
+        var method = typeof(ListFactoryAgents).GetMethod(nameof(ListFactoryAgents.Run))!;
+        var trigger = method.GetParameters()[0].GetCustomAttribute<HttpTriggerAttribute>()!;
+
+        Assert.That(trigger.Route, Is.EqualTo("factories/{factoryId}/agents"));
+    }
+
     [Test]
     public async Task Crud_ValidFactoryAgent_PersistsAndUsesFactoryScopedRoutes()
     {
@@ -48,14 +60,14 @@ public sealed partial class CosmosIntegrationTests
             Assert.That(document.RootElement.GetProperty("Kind").GetString(), Is.EqualTo("Custom"));
         }
 
-        using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), "project-1", "factory-1", default)))
+        using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), "factory-1", default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
             Assert.That(listed.RootElement[0].GetProperty("factoryId").GetString(), Is.EqualTo("factory-1"));
             Assert.That(listed.RootElement[0].GetProperty("kind").GetString(), Is.EqualTo("custom"));
         }
 
-        Assert.That((await list.Run(FunctionTestResponses.Request(), "another-project", "factory-1", default)).StatusCode,
+        Assert.That((await list.Run(FunctionTestResponses.Request(), "missing-factory", default)).StatusCode,
             Is.EqualTo(HttpStatusCode.NotFound));
 
         Assert.That((await get.Run(FunctionTestResponses.Request(), "factory-1", id, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));

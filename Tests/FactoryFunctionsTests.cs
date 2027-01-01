@@ -63,6 +63,12 @@ public sealed partial class CosmosIntegrationTests
         var factoryId = createdDocument.RootElement.GetProperty("id").GetString()!;
         Assert.That(Guid.TryParseExact(factoryId, "N", out _), Is.True);
 
+        var secondCreated = await create.Run(FunctionTestResponses.Request(
+            "{\"organisationId\":\"other\",\"projectId\":\"project-2\",\"name\":\"Other Factory\"}"), "project-2", default);
+        Assert.That(secondCreated.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var secondDocument = FunctionTestResponses.ReadJson(secondCreated);
+        var secondFactoryId = secondDocument.RootElement.GetProperty("id").GetString()!;
+
         var roster = await new EfAgentRepository(context).ListAsync(factoryId, default);
         Assert.That(roster.Select(agent => agent.Kind), Is.EquivalentTo([AgentKind.Cosmos, AgentKind.BlobStorage]));
         Assert.That(roster.Select(agent => agent.Name), Is.EquivalentTo(["Cosmos", "Blob Storage"]));
@@ -78,9 +84,16 @@ public sealed partial class CosmosIntegrationTests
 
         var rosterRegistry = new FactoryAgentRegistry(new EfAgentRepository(context), new EfFactoryRepository(context));
         using (var listedRoster = FunctionTestResponses.ReadJson(await new ListFactoryAgents(rosterRegistry)
-                   .Run(FunctionTestResponses.Request(), "project-1", factoryId, default)))
+                   .Run(FunctionTestResponses.Request(), factoryId, default)))
         {
             Assert.That(listedRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("kind").GetString()),
+                Is.EquivalentTo(["cosmos", "blob-storage"]));
+        }
+
+        using (var otherRoster = FunctionTestResponses.ReadJson(await new ListFactoryAgents(rosterRegistry)
+                   .Run(FunctionTestResponses.Request(), secondFactoryId, default)))
+        {
+            Assert.That(otherRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("kind").GetString()),
                 Is.EquivalentTo(["cosmos", "blob-storage"]));
         }
 
