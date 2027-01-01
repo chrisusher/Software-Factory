@@ -15,3 +15,14 @@ Infrastructure deployment does not publish the application. Sign in with `az log
 ```
 
 The script builds a Release publish package and deploys it to the existing Function App using ZIP deployment.
+
+## Automated DEV deployment
+
+The `Deploy DEV` GitHub Actions workflow runs after every push to `main`. Configure a GitHub environment named `dev` with these secrets:
+
+- `AZURE_CLIENT_ID`: client ID of the Azure identity used by GitHub Actions.
+- `AZURE_TENANT_ID`: Microsoft Entra tenant ID.
+- `AZURE_SUBSCRIPTION_ID`: Azure subscription ID.
+- `AZURE_RESOURCE_GROUP`: existing resource group to deploy into.
+
+Configure an Azure federated identity credential for the repository's GitHub Actions OIDC subject `repo:chrisusher/Software-Factory:environment:dev`, with the `api://AzureADTokenExchange` audience. Grant the identity permission to deploy the resource group template and publish to its Function App. The workflow deploys this Bicep entry point first, then publishes `API` using `Scripts/Publish-Api.ps1` and the `functionAppName` deployment output.
