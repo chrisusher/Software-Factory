@@ -3,7 +3,10 @@
 Factory agents are stored in the `Agents` Cosmos container, partitioned by
 `/FactoryId`. Their identity is `(FactoryId, Id)`, so each CRUD request includes
 the owning factory ID in its route. The API verifies the referenced factory
-exists and does not allow an update to move an agent to another factory.
+exists and does not allow an update to move an agent to another factory. Every
+new Factory starts with a Cosmos agent and a Blob Storage agent in its roster.
+Their `kind` values are `cosmos` and `blob-storage`; other manually-created
+roster entries use `custom` unless another kind is supplied.
 
 | Request | Function | Success |
 | --- | --- | --- |
@@ -20,7 +23,7 @@ base URL and set the operation-specific `AIFACTORY_CREATE_FACTORY_AGENT_KEY`,
 The CLI calls the Functions API and does not connect to Cosmos DB.
 
 ```sh
-aifactory factory-agents create factory-id --name "Build agent"
+aifactory factory-agents create factory-id --name "Build agent" --kind custom
 aifactory factory-agents list project-id factory-id
 aifactory factory-agents get factory-id agent-id
 aifactory factory-agents update agent-id --factory-id factory-id --name "Build agent v2"

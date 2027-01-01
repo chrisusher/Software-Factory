@@ -119,3 +119,4 @@ factory: `/factories/{factoryId}/agents` and
 | `Id` | Stable AI Factory identifier for the agent | `id` |
 | `FactoryId` | Identifier of the owning factory | `FactoryId`; partition key |
 | `Name` | Agent display name | `Name` |
+| `Kind` | Agent role (`Custom`, `Cosmos`, or `BlobStorage`) | `Kind` |

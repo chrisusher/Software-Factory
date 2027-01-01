@@ -57,6 +57,7 @@ public class DatabaseContext : DbContext
         });
         factoryAgent.HasPartitionKey(x => x.FactoryId);
         factoryAgent.Property(x => x.Id).ToJsonProperty("id");
+        factoryAgent.Property(x => x.Kind).HasConversion<string>();
 
         var session = modelBuilder.Entity<DeviceLoginSession>();
         session.ToContainer("DeviceSessions");

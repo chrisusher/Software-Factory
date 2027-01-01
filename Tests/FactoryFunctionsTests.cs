@@ -1,11 +1,15 @@
 using System.Net;
 using System.Text.Json;
+using API.Functions.Agents;
 using API.Functions.Factories;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
+using Services.Agents;
 using Services.Database;
 using Services.Factories;
 using Services.Projects;
+using Shared.Agents;
+using Shared.Enums;
 using Shared.Factories;
 using Shared.Organisations;
 using Shared.Projects;
@@ -45,7 +49,7 @@ public sealed partial class CosmosIntegrationTests
         }
 
         await using var context = NewContext();
-        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context));
+        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context), new EfAgentRepository(context));
         var create = new CreateFactory(registry);
         var list = new ListFactories(registry);
         var get = new GetFactory(registry);
@@ -58,6 +62,27 @@ public sealed partial class CosmosIntegrationTests
         using var createdDocument = FunctionTestResponses.ReadJson(created);
         var factoryId = createdDocument.RootElement.GetProperty("id").GetString()!;
         Assert.That(Guid.TryParseExact(factoryId, "N", out _), Is.True);
+
+        var roster = await new EfAgentRepository(context).ListAsync(factoryId, default);
+        Assert.That(roster.Select(agent => agent.Kind), Is.EquivalentTo([AgentKind.Cosmos, AgentKind.BlobStorage]));
+        Assert.That(roster.Select(agent => agent.Name), Is.EquivalentTo(["Cosmos", "Blob Storage"]));
+
+        foreach (var rosterAgent in roster)
+        {
+            using var storedAgent = await client!.GetContainer(databaseName, "Agents")
+                .ReadItemStreamAsync(rosterAgent.Id, new Microsoft.Azure.Cosmos.PartitionKey(factoryId));
+            using var storedDocument = await JsonDocument.ParseAsync(storedAgent.Content);
+
+            Assert.That(storedDocument.RootElement.GetProperty(nameof(Agent.Kind)).GetString(), Is.EqualTo(rosterAgent.Kind.ToString()));
+        }
+
+        var rosterRegistry = new FactoryAgentRegistry(new EfAgentRepository(context), new EfFactoryRepository(context));
+        using (var listedRoster = FunctionTestResponses.ReadJson(await new ListFactoryAgents(rosterRegistry)
+                   .Run(FunctionTestResponses.Request(), "project-1", factoryId, default)))
+        {
+            Assert.That(listedRoster.RootElement.EnumerateArray().Select(agent => agent.GetProperty("kind").GetString()),
+                Is.EquivalentTo(["cosmos", "blob-storage"]));
+        }
 
         var container = client!.GetContainer(databaseName, "Factories");
         using (var stored = await container.ReadItemStreamAsync(factoryId, new Microsoft.Azure.Cosmos.PartitionKey("project-1")))
@@ -112,7 +137,7 @@ public sealed partial class CosmosIntegrationTests
         }
 
         await using var context = NewContext();
-        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context));
+        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context), new EfAgentRepository(context));
         var create = new CreateFactory(registry);
         const string first = "{\"id\":\"duplicate-factory\",\"organisationId\":\"team\",\"projectId\":\"project-1\",\"name\":\"Factory\"}";
         const string duplicate = "{\"id\":\"duplicate-factory\",\"organisationId\":\"other\",\"projectId\":\"project-2\",\"name\":\"Other Factory\"}";
@@ -156,7 +181,7 @@ public sealed partial class CosmosIntegrationTests
         string staleFactoryId;
         await using (var factoryContext = NewContext())
         {
-            var factories = new FactoryRegistry(new EfFactoryRepository(factoryContext), new EfProjectRepository(factoryContext));
+            var factories = new FactoryRegistry(new EfFactoryRepository(factoryContext), new EfProjectRepository(factoryContext), new EfAgentRepository(factoryContext));
             var staleFactory = new Factory
             {
                 Id = "stale-factory",
@@ -182,7 +207,7 @@ public sealed partial class CosmosIntegrationTests
         }
 
         await using var updateContext = NewContext();
-        var registry = new FactoryRegistry(new EfFactoryRepository(updateContext), new EfProjectRepository(updateContext));
+        var registry = new FactoryRegistry(new EfFactoryRepository(updateContext), new EfProjectRepository(updateContext), new EfAgentRepository(updateContext));
         var update = new UpdateFactory(registry);
         var response = await update.Run(FunctionTestResponses.Request(
             $"{{\"id\":\"{staleFactoryId}\",\"organisationId\":\"other\",\"projectId\":\"project-1\",\"name\":\"Overwritten Factory\"}}"),
@@ -237,7 +262,7 @@ public sealed partial class CosmosIntegrationTests
     public async Task Create_MissingProject_ReturnsBadRequest()
     {
         await using var context = NewContext();
-        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context));
+        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context), new EfAgentRepository(context));
 
         var response = await new CreateFactory(registry).Run(
             FunctionTestResponses.Request("{\"id\":\"factory-1\",\"organisationId\":\"team\",\"projectId\":\"missing\",\"name\":\"Factory\"}"),
@@ -250,7 +275,7 @@ public sealed partial class CosmosIntegrationTests
     public async Task Update_NullProjectId_ReturnsBadRequest()
     {
         await using var context = NewContext();
-        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context));
+        var registry = new FactoryRegistry(new EfFactoryRepository(context), new EfProjectRepository(context), new EfAgentRepository(context));
 
         var response = await new UpdateFactory(registry).Run(
             FunctionTestResponses.Request("{\"id\":\"factory-1\",\"organisationId\":\"team\",\"projectId\":null,\"name\":\"Factory\"}"),

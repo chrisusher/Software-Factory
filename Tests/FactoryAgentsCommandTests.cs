@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using CLI;
 using NUnit.Framework;
 
@@ -37,6 +38,7 @@ public sealed class FactoryAgentsCommandTests
     }
 
     [TestCase("factory-agents", "create", "factory-1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
+    [TestCase("factory-agents", "create", "factory-1", "--name", "Cosmos Agent", "--kind", "cosmos", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
     [TestCase("factory-agents", "list", "project-1", "factory-1", HttpMethodType.Get, "api/projects/project-1/factories/factory-1/agents", "LIST")]
     [TestCase("factory-agents", "get", "factory-1", "agent-1", HttpMethodType.Get, "api/factories/factory-1/agents/agent-1", "READ")]
     [TestCase("factory-agents", "update", "agent-1", "--factory-id", "factory-1", "--name", "Builder Next", HttpMethodType.Put, "api/factories/factory-1/agents/agent-1", "UPDATE")]
@@ -48,7 +50,19 @@ public sealed class FactoryAgentsCommandTests
         var operation = (string)values[^1];
         var args = values[..^3].Cast<string>().ToArray();
         var handler = new FactoryAgentHandler(method, path, $"secret-AIFACTORY_{operation}_FACTORY_AGENT_KEY");
-        var exitCode = await LoginCommand.InvokeAsync(args, handler);
+        using var output = new StringWriter();
+        var originalOutput = Console.Out;
+        Console.SetOut(output);
+        int exitCode;
+
+        try
+        {
+            exitCode = await LoginCommand.InvokeAsync(args, handler);
+        }
+        finally
+        {
+            Console.SetOut(originalOutput);
+        }
 
         Assert.Multiple(() =>
         {
@@ -63,6 +77,18 @@ public sealed class FactoryAgentsCommandTests
             Assert.That(handler.Uri, Is.EqualTo($"https://example.test/root/{path}"));
             Assert.That(handler.Key, Is.EqualTo($"secret-AIFACTORY_{operation}_FACTORY_AGENT_KEY"));
         });
+
+        if (operation == "LIST")
+        {
+            Assert.That(output.ToString(), Does.Contain("cosmos\tCosmos Agent"));
+            Assert.That(output.ToString(), Does.Contain("blob-storage\tBlob Storage Agent"));
+        }
+
+        if (operation == "CREATE" && args.Contains("--kind", StringComparer.Ordinal))
+        {
+            using var requestBody = JsonDocument.Parse(handler.Body!);
+            Assert.That(requestBody.RootElement.GetProperty("kind").GetString(), Is.EqualTo("cosmos"));
+        }
     }
 
     private sealed class FactoryAgentHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
@@ -81,8 +107,14 @@ public sealed class FactoryAgentsCommandTests
             get; private set;
         }
 
+        public string? Body
+        {
+            get; private set;
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Method = request.Method;
             Uri = request.RequestUri!.ToString();
             Key = request.Headers.GetValues("x-functions-key").Single();
@@ -103,9 +135,9 @@ public sealed class FactoryAgentsCommandTests
             };
             var body = expectedMethod switch
             {
-                HttpMethodType.Get when request.RequestUri!.AbsolutePath.EndsWith("/agents", StringComparison.Ordinal) => "[]",
-                HttpMethodType.Get => "{\"id\":\"agent-1\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}",
-                HttpMethodType.Post => "{\"id\":\"agent-created\"}",
+                HttpMethodType.Get when request.RequestUri!.AbsolutePath.EndsWith("/agents", StringComparison.Ordinal) => "[{\"id\":\"agent-cosmos\",\"factoryId\":\"factory-1\",\"name\":\"Cosmos Agent\",\"kind\":\"cosmos\"},{\"id\":\"agent-blob\",\"factoryId\":\"factory-1\",\"name\":\"Blob Storage Agent\",\"kind\":\"blob-storage\"}]",
+                HttpMethodType.Get => "{\"id\":\"agent-1\",\"factoryId\":\"factory-1\",\"name\":\"Builder\",\"kind\":\"custom\"}",
+                HttpMethodType.Post => "{\"id\":\"agent-created\",\"kind\":\"custom\"}",
                 _ => "{}"
             };
             await Task.CompletedTask;
