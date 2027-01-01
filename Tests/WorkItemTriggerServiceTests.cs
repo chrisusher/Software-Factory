@@ -9,15 +9,12 @@ using Services.WorkItems;
 
 namespace Tests;
 
-[TestFixture]
-public class WorkItemTriggerServiceTests
+public sealed partial class CosmosIntegrationTests
 {
     [Test]
     public async Task ClaimStoresNormalizedProviderId()
     {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-        await using var context = new DatabaseContext(options);
+        await using var context = NewContext();
         var repository = new EfWorkItemClaimRepository(context);
 
         Assert.That(await repository.TryClaimAsync(new WorkItemReference("Azure-DevOps", "org", "project", "1"), default), Is.True);

@@ -64,7 +64,38 @@ public sealed partial class CosmosIntegrationTests
         var updated = await update.Run(FunctionTestResponses.Request(
             $"{{\"id\":\"{id}\",\"projectId\":\"repo-project\",\"provider\":\"GitHub\"}}"), "repo-project", id, default);
         Assert.That(updated.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using (var updatedStored = await client.GetContainer(databaseName, "Repos")
+            .ReadItemStreamAsync(id, new PartitionKey("repo-project")))
+        using (var updatedJson = await JsonDocument.ParseAsync(updatedStored.Content))
+        {
+            Assert.That(updatedStored.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(updatedJson.RootElement.GetProperty(nameof(Repo.Provider)).GetString(), Is.EqualTo("GitHub"));
+        }
+
         Assert.That((await delete.Run(FunctionTestResponses.Request(), "repo-project", id, default)).StatusCode,
             Is.EqualTo(HttpStatusCode.NoContent));
+    }
+
+    [TestCase("{\"projectId\":\"repo-project\",\"provider\":\"Other\"}")]
+    [TestCase("{\"projectId\":null,\"provider\":\"ADO\"}")]
+    public async Task Create_InvalidRepo_ReturnsBadRequest(string body)
+    {
+        await using (var seed = NewContext())
+        {
+            seed.Projects.Add(new Project
+            {
+                Id = "repo-project",
+                OrganisationId = "repo-team",
+                AzureDevOpsProjectName = "Repo Project"
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = NewContext();
+        var registry = new RepoRegistry(new EfRepoRepository(context), new EfProjectRepository(context));
+        var response = await new CreateRepo(registry).Run(FunctionTestResponses.Request(body), "repo-project", default);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 }

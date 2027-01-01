@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NUnit.Framework;
 using Services.Agents;
 using Services.Authentication;
@@ -263,5 +264,16 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(storedClaim.StatusCode, Is.EqualTo(HttpStatusCode.OK));
     }
 
-    private DatabaseContext NewContext() => new(options ?? throw new InvalidOperationException("Cosmos is not initialized."));
+    private DatabaseContext NewContext(params IInterceptor[] interceptors)
+    {
+        var configuredOptions = options ?? throw new InvalidOperationException("Cosmos is not initialized.");
+        var builder = new DbContextOptionsBuilder<DatabaseContext>(configuredOptions);
+
+        if (interceptors.Length > 0)
+        {
+            builder.AddInterceptors(interceptors);
+        }
+
+        return new DatabaseContext(builder.Options);
+    }
 }

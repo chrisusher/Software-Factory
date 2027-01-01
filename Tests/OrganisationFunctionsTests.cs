@@ -11,13 +11,12 @@ using Shared.Organisations;
 
 namespace Tests;
 
-[TestFixture]
-public sealed class OrganisationFunctionsTests
+public sealed partial class CosmosIntegrationTests
 {
     [Test]
     public async Task Crud_ValidOrganisation_PersistsAndReturnsAllOperations()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         var registry = new OrganisationRegistry(new EfOrganisationRepository(context));
         var create = new CreateOrganisation(registry);
         var list = new ListOrganisations(registry);
@@ -48,7 +47,7 @@ public sealed class OrganisationFunctionsTests
     [TestCase("{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"https://example.com/team\"}")]
     public async Task Create_InvalidOrganisation_ReturnsBadRequest(string body)
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         var response = await new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context))).Run(FunctionTestResponses.Request(body), default);
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
@@ -56,7 +55,7 @@ public sealed class OrganisationFunctionsTests
     [Test]
     public async Task Create_DuplicateOrganisation_ReturnsConflict()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         var function = new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
         const string body = "{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
         await function.Run(FunctionTestResponses.Request(body), default);
@@ -64,9 +63,9 @@ public sealed class OrganisationFunctionsTests
     }
 
     [Test]
-    public async Task Update_NullOrganisationId_ReturnsBadRequest()
+    public async Task UpdateOrganisation_NullOrganisationId_ReturnsBadRequest()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         var function = new UpdateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
         const string body = "{\"id\":null,\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
 
@@ -89,8 +88,4 @@ public sealed class OrganisationFunctionsTests
             Assert.That(entity.FindProperty(nameof(Organisation.AzureDevOpsOrganisationUrl))!.GetJsonPropertyName(), Is.EqualTo(nameof(Organisation.AzureDevOpsOrganisationUrl)));
         });
     }
-
-    private static DbContextOptions<DatabaseContext> Options() =>
-        new DbContextOptionsBuilder<DatabaseContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-
 }
