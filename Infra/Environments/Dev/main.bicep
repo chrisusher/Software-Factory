@@ -54,3 +54,4 @@ module api '../../Modules/Functions/functionApp.bicep' = {
 output functionAppName string = api.outputs.name
 output functionAppUrl string = api.outputs.url
 output buildsUrl string = storage.outputs.buildsUrl
+output storageAccountName string = storage.outputs.name
