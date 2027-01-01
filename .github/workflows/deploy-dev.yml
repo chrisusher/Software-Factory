@@ -1,0 +1,69 @@
+name: Deploy DEV
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy DEV infrastructure, Function App, and CLI
+    runs-on: ubuntu-latest
+    environment: dev
+    env:
+      AZURE_RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy DEV Bicep template
+        id: infrastructure
+        shell: bash
+        run: |
+          set -euo pipefail
+          deployment_outputs=$(az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --template-file Infra/Environments/Dev/main.bicep \
+            --query properties.outputs \
+            --output json)
+          function_app_name=$(jq -r '.functionAppName.value // empty' <<< "$deployment_outputs")
+          storage_account_name=$(jq -r '.storageAccountName.value // empty' <<< "$deployment_outputs")
+          if [[ -z "$function_app_name" ]]; then
+            echo "Bicep deployment did not return functionAppName." >&2
+            exit 1
+          fi
+          if [[ -z "$storage_account_name" ]]; then
+            echo "Bicep deployment did not return storageAccountName." >&2
+            exit 1
+          fi
+          echo "function-app-name=$function_app_name" >> "$GITHUB_OUTPUT"
+          echo "storage-account-name=$storage_account_name" >> "$GITHUB_OUTPUT"
+
+      - name: Restore API
+        run: dotnet restore API/API.csproj
+
+      - name: Publish API to DEV Function App
+        shell: pwsh
+        run: ./Scripts/Publish-Api.ps1 -ResourceGroupName "$env:AZURE_RESOURCE_GROUP" -FunctionAppName "${{ steps.infrastructure.outputs.function-app-name }}"
+
+      - name: Publish CLI to DEV Blob Storage
+        shell: pwsh
+        run: ./Scripts/Publish-Build.ps1 -StorageAccountName "${{ steps.infrastructure.outputs.storage-account-name }}"

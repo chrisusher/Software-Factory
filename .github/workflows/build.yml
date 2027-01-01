@@ -21,6 +21,8 @@ jobs:
         run: dotnet restore AI-Factory.slnx
       - name: Restore Azure Functions extensions
         run: dotnet restore API/API.csproj
+      - name: Build DEV Bicep template
+        run: az bicep build --file Infra/Environments/Dev/main.bicep --stdout > /dev/null
       - name: Build solution
         run: dotnet build AI-Factory.slnx --configuration Release --no-restore
       - name: Build formatter code fixes
