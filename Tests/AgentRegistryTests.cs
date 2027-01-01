@@ -20,10 +20,9 @@ using Shared.Interfaces;
 
 namespace Tests;
 
-[TestFixture]
-public sealed class AgentRegistryTests
+public sealed partial class CosmosIntegrationTests
 {
-    private const string Definition = """
+    private const string AgentDefinitionJson = """
         {
           "id": "reviewer",
           "description": "Review the changes",
@@ -36,12 +35,11 @@ public sealed class AgentRegistryTests
     [Test]
     public async Task List_StoredDefinitions_ReturnsBuiltInsAndStoredDefinitions()
     {
-        var options = CreateDatabaseOptions();
         var store = new MemoryInstructionsStore();
-        await using (var context = new DatabaseContext(options))
+        await using (var context = NewContext())
         {
             var functions = CreateFunctions(context, store);
-            var created = await functions.Create(CreateRequest(Definition), default);
+            var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
             Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
             using var body = ReadJson(created);
             Assert.That(body.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
@@ -51,7 +49,7 @@ public sealed class AgentRegistryTests
             Assert.That(store.Items[saved.InstructionsBlobPath!], Is.EqualTo("Inspect the diff.\nCheck the tests."));
         }
 
-        await using var readContext = new DatabaseContext(options);
+        await using var readContext = NewContext();
         var response = await CreateFunctions(readContext, store).List(CreateRequest(), default);
         using var document = ReadJson(response);
         var agents = document.RootElement.EnumerateArray().ToDictionary(agent => agent.GetProperty("id").GetString()!);
@@ -70,7 +68,7 @@ public sealed class AgentRegistryTests
             Assert.That(agents["reviewer"].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
         });
 
-        var payload = JsonNode.Parse(Definition)!.AsObject();
+        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload["id"] = "qa";
         payload["allowedHandoffTargets"] = new JsonArray("reviewer");
         var handoffToCustomAgent = await CreateFunctions(readContext, store).Create(CreateRequest(payload.ToJsonString()), default);
@@ -82,7 +80,7 @@ public sealed class AgentRegistryTests
     [TestCase("   ")]
     public async Task List_MissingBlobPath_RejectsStoredAgent(string? blobPath)
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        await using var context = NewContext();
         context.AgentDefinitions.Add(new AgentDefinition
         {
             Id = "reviewer",
@@ -100,11 +98,11 @@ public sealed class AgentRegistryTests
     [Test]
     public async Task Create_BlobUploadFails_DoesNotSaveDocument()
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        await using var context = NewContext();
         var store = new Mock<IAgentInstructionsStore>();
         store.Setup(x => x.WriteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Storage unavailable"));
-        Assert.ThrowsAsync<IOException>(async () => await CreateFunctions(context, store.Object).Create(CreateRequest(Definition), default));
+        Assert.ThrowsAsync<IOException>(async () => await CreateFunctions(context, store.Object).Create(CreateRequest(AgentDefinitionJson), default));
         Assert.That(await context.AgentDefinitions.CountAsync(), Is.Zero);
     }
 
@@ -121,8 +119,8 @@ public sealed class AgentRegistryTests
     [TestCase("allowedHandoffTargets", "[\"missing\"]", "Unknown handoff target 'missing'")]
     public async Task Create_InvalidDefinitions_ReturnsBadRequest(string property, string value, string error)
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions());
-        var payload = JsonNode.Parse(Definition)!.AsObject();
+        await using var context = NewContext();
+        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload[property] = JsonNode.Parse(value);
         var response = await CreateFunctions(context).Create(CreateRequest(payload.ToJsonString()), default);
         using var body = ReadJson(response);
@@ -140,7 +138,7 @@ public sealed class AgentRegistryTests
     [TestCase("{}")]
     public async Task Create_InvalidBodies_ReturnsBadRequest(string body)
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        await using var context = NewContext();
         var response = await CreateFunctions(context).Create(CreateRequest(body), default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
@@ -152,12 +150,12 @@ public sealed class AgentRegistryTests
     [TestCase("reviewer")]
     public async Task Create_DuplicateIds_ReturnsConflict(string id)
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions());
+        await using var context = NewContext();
         var functions = CreateFunctions(context);
-        var created = await functions.Create(CreateRequest(Definition), default);
+        var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var payload = JsonNode.Parse(Definition)!.AsObject();
+        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload["id"] = id;
         payload["description"] = "Replacement description";
         payload.Remove("allowedHandoffTargets");
@@ -170,9 +168,9 @@ public sealed class AgentRegistryTests
     [Test]
     public async Task Create_ConcurrentCosmosInsertConflict_ReturnsConflict()
     {
-        await using var context = new DatabaseContext(CreateDatabaseOptions(new ConflictingInsert()));
+        await using var context = NewContext(new ConflictingInsert());
         var store = new MemoryInstructionsStore();
-        var response = await CreateFunctions(context, store).Create(CreateRequest(Definition), default);
+        var response = await CreateFunctions(context, store).Create(CreateRequest(AgentDefinitionJson), default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That(context.ChangeTracker.Entries<AgentDefinition>(), Is.Empty);
@@ -213,12 +211,6 @@ public sealed class AgentRegistryTests
             Assert.That(agent.FindProperty(nameof(AgentDefinition.AllowedHandoffTargets))!.GetElementType()!.ClrType, Is.EqualTo(typeof(string)));
         });
     }
-
-    private static DbContextOptions<DatabaseContext> CreateDatabaseOptions(params IInterceptor[] interceptors) =>
-        new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .AddInterceptors(interceptors)
-            .Options;
 
     private static AgentRegistryFunctions CreateFunctions(DatabaseContext context, IAgentInstructionsStore? store = null) =>
         new(new AgentRegistry(new EfAgentDefinitionRepository(context), store ?? new MemoryInstructionsStore()));

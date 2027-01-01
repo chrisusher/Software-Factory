@@ -12,6 +12,7 @@ using Services.Factories;
 using Services.WorkItems;
 using Services.Organisations;
 using Services.Projects;
+using Services.Repos;
 using Services.Users;
 using Shared.Config;
 using Shared.Interfaces;
@@ -123,12 +124,14 @@ public static class Services
         services.AddScoped<IFactoryRepository, EfFactoryRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
         services.AddScoped<IProjectRepository, EfProjectRepository>();
+        services.AddScoped<IRepoRepository, EfRepoRepository>();
         services.AddScoped<IAccountUserRepository, EfAccountUserRepository>();
         services.AddScoped<AccountUserRegistry>();
         services.AddScoped<FactoryRegistry>();
         services.AddScoped<FactoryAgentRegistry>();
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<ProjectRegistry>();
+        services.AddScoped<RepoRegistry>();
         services.AddScoped<IAgentInstructionsStore>(serviceProvider =>
         {
             var config = serviceProvider.GetRequiredService<IConfiguration>();

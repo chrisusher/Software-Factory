@@ -13,13 +13,12 @@ using Shared.Projects;
 
 namespace Tests;
 
-[TestFixture]
-public sealed class ProjectFunctionsTests
+public sealed partial class CosmosIntegrationTests
 {
     [Test]
     public async Task Crud_ValidProject_PersistsProjectAndOrganisationReference()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         context.Organisations.AddRange(
             new Organisation
             {
@@ -70,7 +69,7 @@ public sealed class ProjectFunctionsTests
     [Test]
     public async Task Create_RepeatedRequestedProjectId_GeneratesDistinctIds()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         context.Organisations.AddRange(
             new Organisation
             {
@@ -99,7 +98,7 @@ public sealed class ProjectFunctionsTests
     [Test]
     public async Task Create_RepeatedRequestedProjectIdWithinOrganisation_GeneratesDistinctIds()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         context.Organisations.Add(new Organisation
         {
             Id = "team",
@@ -123,7 +122,7 @@ public sealed class ProjectFunctionsTests
     [TestCase("{\"id\":\"project-1\",\"organisationId\":\"team\",\"azureDevOpsProjectName\":\" \"}")]
     public async Task Create_InvalidProject_ReturnsBadRequest(string body)
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         context.Organisations.Add(new Organisation
         {
             Id = "team",
@@ -136,9 +135,9 @@ public sealed class ProjectFunctionsTests
     }
 
     [Test]
-    public async Task Update_NullOrganisationId_ReturnsBadRequest()
+    public async Task UpdateProject_NullOrganisationId_ReturnsBadRequest()
     {
-        await using var context = new DatabaseContext(Options());
+        await using var context = NewContext();
         context.Organisations.Add(new Organisation
         {
             Id = "team",
@@ -170,8 +169,4 @@ public sealed class ProjectFunctionsTests
             Assert.That(entity.FindProperty(nameof(Project.AzureDevOpsProjectName))!.GetJsonPropertyName(), Is.EqualTo(nameof(Project.AzureDevOpsProjectName)));
         });
     }
-
-    private static DbContextOptions<DatabaseContext> Options() =>
-        new DbContextOptionsBuilder<DatabaseContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
-
 }

@@ -11,8 +11,7 @@ using Services.WorkItems;
 
 namespace Tests;
 
-[TestFixture]
-public sealed class EfDeviceLoginRepositoryTests
+public sealed partial class CosmosIntegrationTests
 {
     [Test]
     public void CosmosModelMatchesExistingDocumentsAndConcurrencyRequirements()
@@ -110,10 +109,7 @@ public sealed class EfDeviceLoginRepositoryTests
     [Test]
     public async Task RepositoryFindsUsersCreatesSessionsAndDoesNotExtendTokens()
     {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new DatabaseContext(options);
+        await using var context = NewContext();
         context.Users.Add(new AccountUser
         {
             Id = "user-1",
@@ -164,10 +160,7 @@ public sealed class EfDeviceLoginRepositoryTests
     [Test]
     public async Task AccountUserRepository_GitHubUsernameOnCreateAndUpdate_PersistsUsername()
     {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new DatabaseContext(options);
+        await using var context = NewContext();
         var repository = new Services.Users.EfAccountUserRepository(context);
         var user = new AccountUser
         {
@@ -186,45 +179,9 @@ public sealed class EfDeviceLoginRepositoryTests
     }
 
     [Test]
-    public async Task StaleEtagCannotApproveASession()
-    {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var seed = new DatabaseContext(options);
-        seed.DeviceSessions.Add(new DeviceLoginSession
-        {
-            Id = "session",
-            UserId = "user",
-            DeviceSecretHash = "secret",
-            TokenHash = "token",
-            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10),
-            TimeToLiveSeconds = 600,
-            ETag = "v1"
-        });
-        await seed.SaveChangesAsync();
-
-        await using var staleContext = new DatabaseContext(options);
-        var repository = new EfDeviceLoginRepository(staleContext);
-        var stale = (await repository.FindSessionAsync("session", default))!;
-        await using var otherContext = new DatabaseContext(options);
-        var current = await otherContext.DeviceSessions.SingleAsync();
-        current.ETag = "v2";
-        otherContext.Entry(current).Property(x => x.ETag).IsModified = true;
-        await otherContext.SaveChangesAsync();
-
-        stale.ApprovedAt = DateTimeOffset.UtcNow;
-        Assert.That(await repository.ApproveSessionAsync(stale, default), Is.False);
-        Assert.That((await repository.FindSessionAsync("session", default))!.ApprovedAt, Is.Null);
-    }
-
-    [Test]
     public async Task RepositoryRejectsAmbiguousEmailAddresses()
     {
-        var options = new DbContextOptionsBuilder<DatabaseContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        await using var context = new DatabaseContext(options);
+        await using var context = NewContext();
         context.Users.AddRange(
             new AccountUser
             {

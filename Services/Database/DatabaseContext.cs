@@ -5,6 +5,7 @@ using Shared.Agents;
 using Shared.Factories;
 using Shared.Organisations;
 using Shared.Projects;
+using Shared.Repos;
 using Shared.Users;
 
 namespace Services.Database;
@@ -25,6 +26,7 @@ public class DatabaseContext : DbContext
     public DbSet<Factory> Factories => Set<Factory>();
     public DbSet<Organisation> Organisations => Set<Organisation>();
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Repo> Repos => Set<Repo>();
     public DbSet<LoginToken> Tokens => Set<LoginToken>();
     public DbSet<AccountUser> Users => Set<AccountUser>();
     public DbSet<WorkItemClaim> WorkItemClaims => Set<WorkItemClaim>();
@@ -93,6 +95,18 @@ public class DatabaseContext : DbContext
         });
         project.HasPartitionKey(x => x.OrganisationId);
         project.Property(x => x.Id).ToJsonProperty("id");
+
+        var repo = modelBuilder.Entity<Repo>();
+        repo.ToContainer("Repos");
+        repo.HasNoDiscriminator();
+        repo.HasKey(x => new
+        {
+            x.ProjectId,
+            x.Id
+        });
+        repo.HasPartitionKey(x => x.ProjectId);
+        repo.Property(x => x.Id).ToJsonProperty("id");
+        repo.Property(x => x.Provider).HasConversion<string>();
 
         var token = modelBuilder.Entity<LoginToken>();
         token.ToContainer("Tokens");

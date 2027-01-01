@@ -50,6 +50,7 @@ internal static class LoginCommand
             FactoriesCommand.Create(handler),
             OrganisationsCommand.Create(handler),
             ProjectsCommand.Create(handler),
+            ReposCommand.Create(handler),
             UsersCommand.Create(handler),
             SetupCommand.CreateCommand(),
             InvestigateCommand.Create(),

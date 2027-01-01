@@ -16,6 +16,7 @@ public static class DeviceLoginResources
         database.AddContainer("factories", "/ProjectId", "Factories");
         database.AddContainer("organisations", "/id", "Organisations");
         database.AddContainer("projects", "/OrganisationId", "Projects");
+        database.AddContainer("repos", "/ProjectId", "Repos");
         database.AddContainer("tokens", "/userId", "Tokens");
         database.AddContainer("users", "/id", "Users");
         database.AddContainer("work-item-claims", "/providerId", "WorkItemClaims");

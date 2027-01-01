@@ -27,6 +27,7 @@ public sealed class DeviceLoginProvisioningTests
         var organisations = Regex.Match(template, @"(?ms)^resource organisations\s.*?(?=^resource\s|^output\s|\z)").Value;
         var projects = Regex.Match(template, @"(?ms)^resource projects\s.*?(?=^resource\s|^output\s|\z)").Value;
         var factories = Regex.Match(template, @"(?ms)^resource factories\s.*?(?=^resource\s|^output\s|\z)").Value;
+        var repos = Regex.Match(template, @"(?ms)^resource repos\s.*?(?=^resource\s|^output\s|\z)").Value;
         Assert.Multiple(() =>
         {
             Assert.That(users, Does.Contain("'Users'"));
@@ -51,6 +52,8 @@ public sealed class DeviceLoginProvisioningTests
             Assert.That(projects, Does.Contain("'/OrganisationId'"));
             Assert.That(factories, Does.Contain("'Factories'"));
             Assert.That(factories, Does.Contain("'/ProjectId'"));
+            Assert.That(repos, Does.Contain("'Repos'"));
+            Assert.That(repos, Does.Contain("'/ProjectId'"));
         });
     }
 }
