@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Shared.Agents;
 using Shared.Enums;
 using Shared.Interfaces;
+using Shared.Identifiers;
 
 namespace Services.Agents;
 
@@ -18,6 +19,11 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
 
     public async Task<AgentCreationResult> CreateAsync(AgentDefinition? definition, CancellationToken cancellationToken)
     {
+        if (definition is not null)
+        {
+            definition.Id = EntityIds.Create();
+        }
+
         var validationError = Validate(definition);
 
         if (definition is null || validationError is not null)
@@ -53,7 +59,8 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
             return "Agent ID must match the route ID.";
         }
 
-        var validationError = Validate(definition);
+        var exists = await repository.ExistsAsync(id, cancellationToken);
+        var validationError = Validate(definition, allowLegacyId: exists);
 
         if (validationError is not null)
         {
@@ -73,11 +80,12 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
         return null;
     }
 
-    private static string? Validate(AgentDefinition? definition)
+    private static string? Validate(AgentDefinition? definition, bool allowLegacyId = false)
     {
-        if (definition?.Id is null || !AgentIdPattern().IsMatch(definition.Id))
+        if (definition?.Id is null ||
+            (!EntityIds.IsValid(definition.Id) && definition.Id is not ("planner" or "implementer") && !allowLegacyId))
         {
-            return "Agent ID must be 1 to 64 characters, start with a lowercase letter or digit, and contain only lowercase letters, digits, or hyphens.";
+            return "New agent IDs must be eight lowercase alphanumeric characters; planner and implementer are reserved.";
         }
 
         if (string.IsNullOrWhiteSpace(definition.Description) || string.IsNullOrWhiteSpace(definition.Instructions))

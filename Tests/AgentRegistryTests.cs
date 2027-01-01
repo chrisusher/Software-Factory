@@ -15,6 +15,7 @@ using NUnit.Framework;
 using Services.Agents;
 using Services.Database;
 using Shared.Agents;
+using Shared.Identifiers;
 using Shared.Interfaces;
 
 namespace Tests;
@@ -25,6 +26,7 @@ public sealed class AgentRegistryTests
     private const string AgentDefinitionJson = """
         {
           "id": "reviewer",
+          "name": "Review agent",
           "description": "Review the changes",
           "instructions": "Inspect the diff.\nCheck the tests.",
           "workspaceAccessMode": "read-only",
@@ -41,8 +43,10 @@ public sealed class AgentRegistryTests
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var createdBody = ReadJson(created);
-        Assert.That(createdBody.RootElement.GetProperty("id").GetString(), Is.EqualTo("reviewer"));
-        Assert.That(repository.Items["reviewer"].Instructions, Is.EqualTo("Inspect the diff.\nCheck the tests."));
+        var reviewerId = createdBody.RootElement.GetProperty("id").GetString()!;
+        Assert.That(reviewerId, Does.Match("\\A[a-z0-9]{8}\\z"));
+        Assert.That(reviewerId, Is.Not.EqualTo("reviewer"));
+        Assert.That(repository.Items[reviewerId].Instructions, Is.EqualTo("Inspect the diff.\nCheck the tests."));
 
         var response = await functions.List(CreateRequest(), default);
         using var document = ReadJson(response);
@@ -51,18 +55,21 @@ public sealed class AgentRegistryTests
         Assert.Multiple(() =>
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(agents.Keys, Is.EquivalentTo(new[] { "implementer", "reviewer" }));
-            Assert.That(agents["reviewer"].GetProperty("description").GetString(), Is.EqualTo("Review the changes"));
-            Assert.That(agents["reviewer"].GetProperty("instructions").GetString(), Is.EqualTo("Inspect the diff.\nCheck the tests."));
-            Assert.That(agents["reviewer"].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
-            Assert.That(agents["reviewer"].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
+            Assert.That(agents.Keys, Is.EquivalentTo(new[] { "implementer", reviewerId }));
+            Assert.That(agents[reviewerId].GetProperty("name").GetString(), Is.EqualTo("Review agent"));
+            Assert.That(agents[reviewerId].GetProperty("description").GetString(), Is.EqualTo("Review the changes"));
+            Assert.That(agents[reviewerId].GetProperty("instructions").GetString(), Is.EqualTo("Inspect the diff.\nCheck the tests."));
+            Assert.That(agents[reviewerId].GetProperty("workspaceAccessMode").GetString(), Is.EqualTo("read-only"));
+            Assert.That(agents[reviewerId].GetProperty("allowedHandoffTargets")[0].GetString(), Is.EqualTo("implementer"));
         });
 
         var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
         payload["id"] = "qa";
-        payload["allowedHandoffTargets"] = new JsonArray("reviewer");
+        payload["allowedHandoffTargets"] = new JsonArray(reviewerId);
         var handoffToCustomAgent = await functions.Create(CreateRequest(payload.ToJsonString()), default);
         Assert.That(handoffToCustomAgent.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var handoffBody = ReadJson(handoffToCustomAgent);
+        Assert.That(handoffBody.RootElement.GetProperty("id").GetString(), Does.Match("\\A[a-z0-9]{8}\\z"));
     }
 
     [Test]
@@ -147,15 +154,11 @@ public sealed class AgentRegistryTests
         Assert.That(result.Status, Is.EqualTo(Shared.Enums.AgentCreationStatus.Created));
     }
 
-    [TestCase("id", "\"Planner\"", "Agent ID")]
-    [TestCase("id", "\"review/er\"", "Agent ID")]
-    [TestCase("id", "null", "Agent ID")]
     [TestCase("description", "\"\"", "Description and instructions")]
     [TestCase("instructions", "\"   \"", "Description and instructions")]
     [TestCase("workspaceAccessMode", "\"full-access\"", "Workspace access mode")]
     [TestCase("allowedHandoffTargets", "null", "array of valid agent IDs")]
     [TestCase("allowedHandoffTargets", "[null]", "array of valid agent IDs")]
-    [TestCase("allowedHandoffTargets", "[\"reviewer\"]", "cannot hand off to itself")]
     [TestCase("allowedHandoffTargets", "[\"implementer\", \"implementer\"]", "must be unique")]
     [TestCase("allowedHandoffTargets", "[\"missing\"]", "Unknown handoff target 'missing'")]
     public async Task Create_InvalidDefinitions_ReturnsBadRequest(string property, string value, string error)
@@ -186,44 +189,49 @@ public sealed class AgentRegistryTests
         Assert.That(repository.Items, Is.Empty);
     }
 
-    [TestCase("planner")]
-    [TestCase("implementer")]
-    [TestCase("reviewer")]
-    public async Task Create_DuplicateIds_ReturnsConflict(string id)
+    [Test]
+    public async Task Create_RepeatedRequestedIds_GeneratesDistinctIds()
     {
         var repository = new MemoryAgentDefinitionRepository();
         repository.Items["implementer"] = Definition("implementer");
-
-        if (id is "planner" or "implementer")
-        {
-            repository.Items[id] = Definition(id);
-        }
 
         var functions = CreateFunctions(repository);
         var created = await functions.Create(CreateRequest(AgentDefinitionJson), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
 
-        var payload = JsonNode.Parse(AgentDefinitionJson)!.AsObject();
-        payload["id"] = id;
-        payload["description"] = "Replacement description";
-        payload.Remove("allowedHandoffTargets");
-        var duplicate = await functions.Create(CreateRequest(payload.ToJsonString()), default);
-
-        Assert.That(duplicate.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
-        Assert.That(repository.Items["reviewer"].Description, Is.EqualTo("Review the changes"));
+        var second = await functions.Create(CreateRequest(AgentDefinitionJson), default);
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var firstBody = ReadJson(created);
+        using var secondBody = ReadJson(second);
+        Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Does.Match("\\A[a-z0-9]{8}\\z"));
+        Assert.That(secondBody.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(firstBody.RootElement.GetProperty("id").GetString()));
+        Assert.That(repository.Items, Has.Count.EqualTo(3));
     }
 
     [Test]
-    public async Task Create_ConcurrentBlobNameConflict_ReturnsConflict()
+    public async Task Create_ConcurrentRequests_GenerateDistinctIds()
     {
         var repository = new MemoryAgentDefinitionRepository(synchronizeCreates: true);
         var first = new AgentRegistry(repository);
         var second = new AgentRegistry(repository);
-        var results = await Task.WhenAll(first.CreateAsync(Definition("reviewer"), default), second.CreateAsync(Definition("reviewer"), default));
+        var firstDefinition = Definition("reviewer");
+        var secondDefinition = Definition("reviewer");
+        var results = await Task.WhenAll(first.CreateAsync(firstDefinition, default), second.CreateAsync(secondDefinition, default));
 
-        Assert.That(results.Select(result => result.Status), Is.EquivalentTo(new[] { Shared.Enums.AgentCreationStatus.Created, Shared.Enums.AgentCreationStatus.Duplicate }));
-        Assert.That(repository.Items, Has.Count.EqualTo(1));
-        Assert.That((await first.ListAsync(default)).Single(agent => agent.Id == "reviewer").Instructions, Is.EqualTo("Inspect changes"));
+        Assert.That(results.Select(result => result.Status), Is.All.EqualTo(Shared.Enums.AgentCreationStatus.Created));
+        Assert.That(EntityIds.IsValid(firstDefinition.Id), Is.True);
+        Assert.That(EntityIds.IsValid(secondDefinition.Id), Is.True);
+        Assert.That(firstDefinition.Id, Is.Not.EqualTo(secondDefinition.Id));
+        Assert.That(repository.Items, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Sync_NewCustomDefinition_RequiresEightCharacterId()
+    {
+        var registry = new AgentRegistry(new MemoryAgentDefinitionRepository());
+        var error = await registry.SyncAsync("review-agent", Definition("review-agent"), default);
+
+        Assert.That(error, Does.Contain("eight lowercase alphanumeric characters"));
     }
 
     [TestCase(nameof(AgentRegistryFunctions.List), "ListAgents", "get", "agents")]
