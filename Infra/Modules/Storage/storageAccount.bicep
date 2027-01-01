@@ -40,3 +40,5 @@ output buildsUrl string = '${storage.properties.primaryEndpoints.blob}builds'
 
 @secure()
 output connectionString string = 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
+
+output name string = storage.name
