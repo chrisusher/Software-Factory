@@ -23,6 +23,10 @@ jobs:
         run: dotnet restore API/API.csproj
       - name: Build DEV Bicep template
         run: az bicep build --file Infra/Environments/Dev/main.bicep --stdout > /dev/null
+      - name: Build and package Linux x64 CLI
+        run: |
+          dotnet publish CLI/CLI.csproj --configuration Release --runtime linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output "$RUNNER_TEMP/cli-publish"
+          tar -czf "$RUNNER_TEMP/aifactory-linux-x64.tar.gz" -C "$RUNNER_TEMP/cli-publish" .
       - name: Build solution
         run: dotnet build AI-Factory.slnx --configuration Release --no-restore
       - name: Build formatter code fixes
