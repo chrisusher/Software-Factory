@@ -21,7 +21,7 @@ internal static class ReposCommand
             createProjectId,
             createProvider
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post,
+        create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create,
             result.GetValue(createProjectId)!, null,
             new Repo
             {
@@ -34,7 +34,7 @@ internal static class ReposCommand
         {
             listProjectId
         };
-        list.SetAction(async (result, token) => await SendAsync("List", HttpMethod.Get, result.GetValue(listProjectId)!, null, null, handler, token));
+        list.SetAction(async (result, token) => await SendAsync(CliRequestOperation.List, result.GetValue(listProjectId)!, null, null, handler, token));
 
         var getProjectId = new Argument<string>("project-id");
         var getId = new Argument<string>("id");
@@ -43,7 +43,7 @@ internal static class ReposCommand
             getProjectId,
             getId
         };
-        get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get,
+        get.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Read,
             result.GetValue(getProjectId)!, result.GetValue(getId)!, null, handler, token));
 
         var updateProjectId = new Argument<string>("project-id");
@@ -58,7 +58,7 @@ internal static class ReposCommand
             updateId,
             updateProvider
         };
-        update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put,
+        update.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Update,
             result.GetValue(updateProjectId)!, result.GetValue(updateId)!,
             new Repo
             {
@@ -74,7 +74,7 @@ internal static class ReposCommand
             deleteProjectId,
             deleteId
         };
-        delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete,
+        delete.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Delete,
             result.GetValue(deleteProjectId)!, result.GetValue(deleteId)!, null, handler, token));
 
         return new Command("repos", "Manage project repos")
@@ -87,10 +87,11 @@ internal static class ReposCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string projectId, string? id,
+    private static async Task<int> SendAsync(CliRequestOperation operation, string projectId, string? id,
         Repo? repo, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
-        var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_REPO_KEY";
+        var keyName = operation.GetFunctionKeyName(CliRequestResource.Repo);
+        var method = operation.GetHttpMethod();
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
 

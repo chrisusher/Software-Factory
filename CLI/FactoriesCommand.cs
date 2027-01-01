@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Shared.Enums;
 using Shared.Factories;
 
 namespace CLI;
@@ -28,7 +29,7 @@ internal static class FactoriesCommand
             createProjectId,
             createName
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, result.GetValue(createProjectId), null, new Factory
+        create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create, result.GetValue(createProjectId), null, new Factory
         {
             OrganisationId = result.GetValue(createOrganisationId)!,
             ProjectId = result.GetValue(createProjectId)!,
@@ -40,7 +41,7 @@ internal static class FactoriesCommand
         {
             listProjectId
         };
-        list.SetAction(async (result, token) => await SendAsync("List", HttpMethod.Get,
+        list.SetAction(async (result, token) => await SendAsync(CliRequestOperation.List,
             result.GetValue(listProjectId), null, null, handler, token));
 
         var getProjectId = new Argument<string>("project-id");
@@ -50,7 +51,7 @@ internal static class FactoriesCommand
             getProjectId,
             getId
         };
-        get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get,
+        get.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Read,
             result.GetValue(getProjectId), result.GetValue(getId), null, handler, token));
 
         var updateId = new Argument<string>("id");
@@ -68,7 +69,7 @@ internal static class FactoriesCommand
             updateProjectId,
             updateName
         };
-        update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put,
+        update.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Update,
             result.GetValue(updateProjectId), result.GetValue(updateId), new Factory
             {
                 Id = result.GetValue(updateId)!,
@@ -83,7 +84,7 @@ internal static class FactoriesCommand
             deleteProjectId,
             deleteId
         };
-        delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete,
+        delete.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Delete,
             result.GetValue(deleteProjectId), result.GetValue(deleteId), null, handler, token));
 
         return new Command("factories", "Manage factories")
@@ -96,10 +97,11 @@ internal static class FactoriesCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string? projectId, string? id,
+    private static async Task<int> SendAsync(CliRequestOperation operation, string? projectId, string? id,
         Factory? factory, HttpMessageHandler? handler, CancellationToken cancellationToken)
     {
-        var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_FACTORY_KEY";
+        var keyName = operation.GetFunctionKeyName(CliRequestResource.Factory);
+        var method = operation.GetHttpMethod();
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
 

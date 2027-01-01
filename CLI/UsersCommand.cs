@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Shared.Enums;
 using Shared.Users;
 
 namespace CLI;
@@ -27,7 +28,7 @@ internal static class UsersCommand
             createOrganisation,
             createGitHubUsername
         };
-        create.SetAction(async (result, token) => await SendAsync("Create", HttpMethod.Post, null, new AccountUser
+        create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create, null, new AccountUser
         {
             Id = result.GetValue(createId)!,
             Email = result.GetValue(createEmail)!,
@@ -35,13 +36,13 @@ internal static class UsersCommand
             GitHubUsername = result.GetValue(createGitHubUsername)
         }, handler, token));
         var list = new Command("list", "List account users");
-        list.SetAction(async (_, token) => await SendAsync("List", HttpMethod.Get, null, null, handler, token));
+        list.SetAction(async (_, token) => await SendAsync(CliRequestOperation.List, null, null, handler, token));
         var getId = new Argument<string>("id");
         var get = new Command("get", "Read an account user")
         {
             getId
         };
-        get.SetAction(async (result, token) => await SendAsync("Read", HttpMethod.Get, result.GetValue(getId), null, handler, token));
+        get.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Read, result.GetValue(getId), null, handler, token));
         var updateId = new Argument<string>("id");
         var updateEmail = new Option<string>("--email")
         {
@@ -59,7 +60,7 @@ internal static class UsersCommand
             updateOrganisation,
             updateGitHubUsername
         };
-        update.SetAction(async (result, token) => await SendAsync("Update", HttpMethod.Put, result.GetValue(updateId), new AccountUser
+        update.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Update, result.GetValue(updateId), new AccountUser
         {
             Id = result.GetValue(updateId)!,
             Email = result.GetValue(updateEmail)!,
@@ -71,7 +72,7 @@ internal static class UsersCommand
         {
             deleteId
         };
-        delete.SetAction(async (result, token) => await SendAsync("Delete", HttpMethod.Delete, result.GetValue(deleteId), null, handler, token));
+        delete.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Delete, result.GetValue(deleteId), null, handler, token));
 
         return new Command("users", "Manage account users")
         {
@@ -83,9 +84,10 @@ internal static class UsersCommand
         };
     }
 
-    private static async Task<int> SendAsync(string operation, HttpMethod method, string? id, AccountUser? user, HttpMessageHandler? handler, CancellationToken token)
+    private static async Task<int> SendAsync(CliRequestOperation operation, string? id, AccountUser? user, HttpMessageHandler? handler, CancellationToken token)
     {
-        var keyName = $"AIFACTORY_{operation.ToUpperInvariant()}_USER_KEY";
+        var keyName = operation.GetFunctionKeyName(CliRequestResource.User);
+        var method = operation.GetHttpMethod();
         var key = Environment.GetEnvironmentVariable(keyName);
         var apiUrl = Environment.GetEnvironmentVariable("AIFACTORY_API_URL") ?? "http://localhost:7071/";
 

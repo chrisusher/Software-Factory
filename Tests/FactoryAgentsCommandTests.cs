@@ -53,6 +53,13 @@ public sealed class FactoryAgentsCommandTests
         Assert.Multiple(() =>
         {
             Assert.That(exitCode, Is.Zero);
+            Assert.That(handler.Method, Is.EqualTo(method switch
+            {
+                HttpMethodType.Post => HttpMethod.Post,
+                HttpMethodType.Get => HttpMethod.Get,
+                HttpMethodType.Put => HttpMethod.Put,
+                _ => HttpMethod.Delete
+            }));
             Assert.That(handler.Uri, Is.EqualTo($"https://example.test/root/{path}"));
             Assert.That(handler.Key, Is.EqualTo($"secret-AIFACTORY_{operation}_FACTORY_AGENT_KEY"));
         });
@@ -60,6 +67,11 @@ public sealed class FactoryAgentsCommandTests
 
     private sealed class FactoryAgentHandler(HttpMethodType expectedMethod, string expectedPath, string expectedKey) : HttpMessageHandler
     {
+        public HttpMethod? Method
+        {
+            get; private set;
+        }
+
         public string? Uri
         {
             get; private set;
@@ -71,10 +83,18 @@ public sealed class FactoryAgentsCommandTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            Method = request.Method;
             Uri = request.RequestUri!.ToString();
             Key = request.Headers.GetValues("x-functions-key").Single();
             Assert.That(Uri, Does.EndWith(expectedPath));
             Assert.That(Key, Is.EqualTo(expectedKey));
+            Assert.That(Method, Is.EqualTo(expectedMethod switch
+            {
+                HttpMethodType.Post => HttpMethod.Post,
+                HttpMethodType.Get => HttpMethod.Get,
+                HttpMethodType.Put => HttpMethod.Put,
+                _ => HttpMethod.Delete
+            }));
             var status = expectedMethod switch
             {
                 HttpMethodType.Delete => HttpStatusCode.NoContent,
