@@ -120,7 +120,7 @@ public sealed partial class AgentRegistry(IAgentDefinitionRepository repository)
     {
         var path = resource.Path;
 
-        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(resource.ContentBase64) ||
+        if (string.IsNullOrWhiteSpace(path) || resource.ContentBase64 is null ||
             path.StartsWith("/", StringComparison.Ordinal) || path.Contains('\\') ||
             path.Equals("AGENT.md", StringComparison.OrdinalIgnoreCase) ||
             path.Split('/').Any(segment => segment.Length == 0 || segment is "." or ".."))

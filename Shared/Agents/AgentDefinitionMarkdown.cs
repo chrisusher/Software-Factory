@@ -50,10 +50,10 @@ public static class AgentDefinitionMarkdown
 
         return new AgentDefinition
         {
-            Id = fields["id"],
-            Name = fields["name"],
-            Description = fields["description"],
-            WorkspaceAccessMode = fields["workspaceAccessMode"],
+            Id = ReadField(fields["id"]),
+            Name = ReadField(fields["name"]),
+            Description = ReadField(fields["description"]),
+            WorkspaceAccessMode = ReadField(fields["workspaceAccessMode"]),
             AllowedHandoffTargets = JsonSerializer.Deserialize<string[]>(fields["allowedHandoffTargets"])
                 ?? throw new FormatException("allowedHandoffTargets must be a JSON array."),
             Instructions = instructions
@@ -61,10 +61,14 @@ public static class AgentDefinitionMarkdown
     }
 
     public static string Format(AgentDefinition definition) => $"---\n" +
-        $"id: {definition.Id}\n" +
-        $"name: {(definition.Name.Trim().Length == 0 ? definition.Id : definition.Name)}\n" +
-        $"description: {definition.Description}\n" +
-        $"workspaceAccessMode: {definition.WorkspaceAccessMode}\n" +
+        $"id: {JsonSerializer.Serialize(definition.Id)}\n" +
+        $"name: {JsonSerializer.Serialize(string.IsNullOrWhiteSpace(definition.Name) ? definition.Id : definition.Name)}\n" +
+        $"description: {JsonSerializer.Serialize(definition.Description)}\n" +
+        $"workspaceAccessMode: {JsonSerializer.Serialize(definition.WorkspaceAccessMode)}\n" +
         $"allowedHandoffTargets: {JsonSerializer.Serialize(definition.AllowedHandoffTargets)}\n" +
         $"---\n\n{definition.Instructions.TrimEnd('\n')}\n";
+
+    private static string ReadField(string value) => value.StartsWith('"')
+        ? JsonSerializer.Deserialize<string>(value) ?? throw new FormatException("Agent metadata cannot be null.")
+        : value;
 }

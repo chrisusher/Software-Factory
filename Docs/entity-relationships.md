@@ -109,18 +109,7 @@ alphanumeric ID for each new repo.
 
 ## Agent
 
-An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of
-an existing `Factory`; the registry validates that reference on create, update,
-and delete. Agents are stored in their own `Agents` container, partitioned by
-`/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The
-API generates an eight-character alphanumeric record ID for each agent and
-stores its optional `DefinitionId` reference to a reusable Blob definition.
-Agent routes are nested under the
-factory: `/factories/{factoryId}/agents` and
-`/factories/{factoryId}/agents/{id}`. This entity is distinct from
-`AgentDefinition`, which stores reusable workflow configuration as a Markdown blob
-in the private `agent-definitions` Blob Storage container. It is not a Cosmos
-entity.
+An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of an existing `Factory`; the registry validates that reference on create, update, and delete. Agents are stored in their own `Agents` container, partitioned by `/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The API generates an eight-character alphanumeric record ID for each agent and stores its optional `DefinitionId` reference to a reusable Blob definition. Agent routes are nested under the factory: `/factories/{factoryId}/agents` and `/factories/{factoryId}/agents/{id}`. This entity is distinct from `AgentDefinition`, which stores reusable workflow configuration as a Markdown blob in the private `agent-definitions` Blob Storage container. It is not a Cosmos entity.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |

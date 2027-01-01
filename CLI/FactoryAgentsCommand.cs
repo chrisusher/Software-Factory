@@ -148,12 +148,14 @@ internal static class FactoryAgentsCommand
         }
 
         var syncDefinitionKey = Environment.GetEnvironmentVariable("AIFACTORY_SYNC_AGENT_KEY");
+        var listDefinitionsKey = Environment.GetEnvironmentVariable("AIFACTORY_LIST_AGENTS_KEY");
         var listFactoryAgentsKey = Environment.GetEnvironmentVariable("AIFACTORY_LIST_FACTORY_AGENT_KEY");
         var createFactoryAgentKey = Environment.GetEnvironmentVariable("AIFACTORY_CREATE_FACTORY_AGENT_KEY");
 
-        if (string.IsNullOrWhiteSpace(syncDefinitionKey) || string.IsNullOrWhiteSpace(listFactoryAgentsKey) || string.IsNullOrWhiteSpace(createFactoryAgentKey))
+        if (string.IsNullOrWhiteSpace(syncDefinitionKey) || string.IsNullOrWhiteSpace(listDefinitionsKey) ||
+            string.IsNullOrWhiteSpace(listFactoryAgentsKey) || string.IsNullOrWhiteSpace(createFactoryAgentKey))
         {
-            Console.Error.WriteLine("Set AIFACTORY_SYNC_AGENT_KEY, AIFACTORY_LIST_FACTORY_AGENT_KEY, and AIFACTORY_CREATE_FACTORY_AGENT_KEY to sync agents.");
+            Console.Error.WriteLine("Set AIFACTORY_SYNC_AGENT_KEY, AIFACTORY_LIST_AGENTS_KEY, AIFACTORY_LIST_FACTORY_AGENT_KEY, and AIFACTORY_CREATE_FACTORY_AGENT_KEY to sync agents.");
 
             return 1;
         }
@@ -164,7 +166,28 @@ internal static class FactoryAgentsCommand
             client.BaseAddress = new Uri(api.AbsoluteUri.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(30);
 
-            foreach (var definition in definitions)
+            using var definitionsRequest = new HttpRequestMessage(HttpMethod.Get, "api/agents");
+            definitionsRequest.Headers.Add("x-functions-key", listDefinitionsKey);
+            using var definitionsResponse = await client.SendAsync(definitionsRequest, cancellationToken);
+
+            if (!definitionsResponse.IsSuccessStatusCode)
+            {
+                Console.Error.WriteLine($"Could not read the agent registry (HTTP {(int)definitionsResponse.StatusCode}).");
+
+                return 1;
+            }
+
+            var existingDefinitions = await definitionsResponse.Content.ReadFromJsonAsync<AgentDefinition[]>(cancellationToken: cancellationToken)
+                ?? throw new JsonException("The agent registry returned an empty response.");
+
+            if (!TryOrderDefinitions(definitions, existingDefinitions, out var orderedDefinitions, out var dependencyError))
+            {
+                Console.Error.WriteLine(dependencyError);
+
+                return 1;
+            }
+
+            foreach (var definition in orderedDefinitions)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Put, $"api/agents/{Uri.EscapeDataString(definition.Id)}")
                 {
@@ -270,6 +293,57 @@ internal static class FactoryAgentsCommand
             AllowedHandoffTargets = definition.AllowedHandoffTargets,
             Resources = resources
         };
+    }
+
+    private static bool TryOrderDefinitions(AgentDefinition[] definitions, AgentDefinition[] existingDefinitions,
+        out AgentDefinition[] orderedDefinitions, out string? error)
+    {
+        var sourceIds = definitions.Select(definition => definition.Id).ToHashSet(StringComparer.Ordinal);
+        var existingIds = existingDefinitions.Select(definition => definition.Id).ToHashSet(StringComparer.Ordinal);
+        var missingTargets = definitions.SelectMany(definition => definition.AllowedHandoffTargets)
+            .Where(target => !sourceIds.Contains(target) && !existingIds.Contains(target))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        if (missingTargets.Length > 0)
+        {
+            orderedDefinitions = [];
+            error = $"Unresolved agent handoff targets: {string.Join(", ", missingTargets)}.";
+
+            return false;
+        }
+
+        var pendingIds = new HashSet<string>(sourceIds, StringComparer.Ordinal);
+        var ordered = new List<AgentDefinition>(definitions.Length);
+
+        while (pendingIds.Count > 0)
+        {
+            var ready = definitions.Where(definition => pendingIds.Contains(definition.Id) &&
+                    definition.AllowedHandoffTargets.All(target => !pendingIds.Contains(target)))
+                .OrderBy(definition => definition.Id, StringComparer.Ordinal)
+                .ToArray();
+
+            if (ready.Length == 0)
+            {
+                orderedDefinitions = [];
+                error = $"Agent handoff dependency cycle detected among: {string.Join(", ", pendingIds.Order(StringComparer.Ordinal))}.";
+
+                return false;
+            }
+
+            ordered.AddRange(ready);
+
+            foreach (var definition in ready)
+            {
+                pendingIds.Remove(definition.Id);
+            }
+        }
+
+        orderedDefinitions = ordered.ToArray();
+        error = null;
+
+        return true;
     }
 
     private static async Task<int> SendAsync(CliRequestOperation operation, string factoryId, string? id,

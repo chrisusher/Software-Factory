@@ -11,7 +11,7 @@ public sealed class FactoryAgentsCommandTests
 {
     private static readonly string[] KeyNames =
     [
-        "AIFACTORY_SYNC_AGENT_KEY", "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
+        "AIFACTORY_LIST_AGENTS_KEY", "AIFACTORY_SYNC_AGENT_KEY", "AIFACTORY_CREATE_FACTORY_AGENT_KEY", "AIFACTORY_LIST_FACTORY_AGENT_KEY", "AIFACTORY_READ_FACTORY_AGENT_KEY",
         "AIFACTORY_UPDATE_FACTORY_AGENT_KEY", "AIFACTORY_DELETE_FACTORY_AGENT_KEY", "AIFACTORY_API_URL"
     ];
 
@@ -36,11 +36,11 @@ public sealed class FactoryAgentsCommandTests
         }
     }
 
-    [TestCase("factory-agents", "create", "factory-1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory-1/agents", "CREATE")]
-    [TestCase("factory-agents", "list", "factory-1", HttpMethodType.Get, "api/factories/factory-1/agents", "LIST")]
-    [TestCase("factory-agents", "get", "factory-1", "agent-1", HttpMethodType.Get, "api/factories/factory-1/agents/agent-1", "READ")]
-    [TestCase("factory-agents", "update", "agent-1", "--factory-id", "factory-1", "--name", "Builder Next", HttpMethodType.Put, "api/factories/factory-1/agents/agent-1", "UPDATE")]
-    [TestCase("factory-agents", "delete", "factory-1", "agent-1", HttpMethodType.Delete, "api/factories/factory-1/agents/agent-1", "DELETE")]
+    [TestCase("factory-agents", "create", "factory1", "--name", "Builder", HttpMethodType.Post, "api/factories/factory1/agents", "CREATE")]
+    [TestCase("factory-agents", "list", "factory1", HttpMethodType.Get, "api/factories/factory1/agents", "LIST")]
+    [TestCase("factory-agents", "get", "factory1", "agent001", HttpMethodType.Get, "api/factories/factory1/agents/agent001", "READ")]
+    [TestCase("factory-agents", "update", "agent001", "--factory-id", "factory1", "--name", "Builder Next", HttpMethodType.Put, "api/factories/factory1/agents/agent001", "UPDATE")]
+    [TestCase("factory-agents", "delete", "factory1", "agent001", HttpMethodType.Delete, "api/factories/factory1/agents/agent001", "DELETE")]
     public async Task Command_FactoryAgentOperation_SendsHttpRequest(params object[] values)
     {
         var method = (HttpMethodType)values[^3];
@@ -78,8 +78,8 @@ public sealed class FactoryAgentsCommandTests
 
         if (operation == "LIST")
         {
-            Assert.That(output.ToString(), Does.Contain("agent-cosmos\tfactory-1\tCosmos Agent"));
-            Assert.That(output.ToString(), Does.Contain("agent-blob\tfactory-1\tBlob Storage Agent"));
+            Assert.That(output.ToString(), Does.Contain("cosmos01\tfactory1\tCosmos Agent"));
+            Assert.That(output.ToString(), Does.Contain("blob0001\tfactory1\tBlob Storage Agent"));
         }
     }
 
@@ -91,32 +91,80 @@ public sealed class FactoryAgentsCommandTests
 
         try
         {
-            var implementerDirectory = Path.Combine(directory, "implementer");
-            var plannerDirectory = Path.Combine(directory, "planner");
-            Directory.CreateDirectory(Path.Combine(implementerDirectory, "resources"));
-            Directory.CreateDirectory(plannerDirectory);
-            await File.WriteAllTextAsync(Path.Combine(implementerDirectory, "AGENT.md"), "---\nid: implementer\nname: Blob Storage Agent\ndescription: Implement changes.\nworkspaceAccessMode: workspace-write\nallowedHandoffTargets: []\n---\n\nImplement changes.\n");
-            await File.WriteAllTextAsync(Path.Combine(implementerDirectory, "resources", "guide.md"), "Build and verify the change.\n");
-            await File.WriteAllTextAsync(Path.Combine(plannerDirectory, "AGENT.md"), "---\nid: planner\nname: Cosmos Agent\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"implementer\"]\n---\n\nPlan changes.\n");
+            var alphaDirectory = Path.Combine(directory, "alpha");
+            var zetaDirectory = Path.Combine(directory, "zeta");
+            Directory.CreateDirectory(Path.Combine(zetaDirectory, "resources"));
+            Directory.CreateDirectory(alphaDirectory);
+            await File.WriteAllTextAsync(Path.Combine(zetaDirectory, "AGENT.md"), "---\nid: zeta\nname: Zeta Agent\ndescription: Implement changes.\nworkspaceAccessMode: workspace-write\nallowedHandoffTargets: []\n---\n\nImplement changes.\n");
+            await File.WriteAllTextAsync(Path.Combine(zetaDirectory, "resources", "guide.md"), "Build and verify the change.\n");
+            await File.WriteAllBytesAsync(Path.Combine(zetaDirectory, "resources", "__init__.py"), []);
+            await File.WriteAllTextAsync(Path.Combine(alphaDirectory, "AGENT.md"), "---\nid: alpha\nname: Alpha Agent\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"zeta\"]\n---\n\nPlan changes.\n");
             var handler = new SyncHandler();
 
-            var exit = await LoginCommand.InvokeAsync(["factory-agents", "sync", "factory-1", "--data-dir", directory], handler);
+            var exit = await LoginCommand.InvokeAsync(["factory-agents", "sync", "factory1", "--data-dir", directory], handler);
 
             Assert.Multiple(() =>
             {
                 Assert.That(exit, Is.Zero);
-                Assert.That(handler.Requests, Has.Count.EqualTo(4));
-                Assert.That(handler.Requests[0].Method, Is.EqualTo(HttpMethod.Put));
-                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents/implementer"));
-                Assert.That(handler.Requests[0].Key, Is.EqualTo("secret-AIFACTORY_SYNC_AGENT_KEY"));
-                Assert.That(handler.Requests[0].Body, Does.Contain("\"id\":\"implementer\""));
-                Assert.That(handler.Requests[0].Body, Does.Contain("\"path\":\"resources/guide.md\""));
-                Assert.That(handler.Requests[1].Path, Is.EqualTo("/root/api/agents/planner"));
-                Assert.That(handler.Requests[1].Body, Does.Contain("\"id\":\"planner\""));
-                Assert.That(handler.Requests[2].Method, Is.EqualTo(HttpMethod.Get));
-                Assert.That(handler.Requests[3].Body, Does.Contain("\"definitionId\":\"implementer\""));
-                Assert.That(handler.Requests[3].Key, Is.EqualTo("secret-AIFACTORY_CREATE_FACTORY_AGENT_KEY"));
-                Assert.That(handler.Requests.Any(request => request.Body?.Contains("\"id\":\"planner\"", StringComparison.Ordinal) == true && request.Path == "/root/api/factories/factory-1/agents"), Is.False);
+                Assert.That(handler.Requests, Has.Count.EqualTo(5));
+                Assert.That(handler.Requests[0].Method, Is.EqualTo(HttpMethod.Get));
+                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents"));
+                Assert.That(handler.Requests[0].Key, Is.EqualTo("secret-AIFACTORY_LIST_AGENTS_KEY"));
+                Assert.That(handler.Requests[1].Method, Is.EqualTo(HttpMethod.Put));
+                Assert.That(handler.Requests[1].Path, Is.EqualTo("/root/api/agents/zeta"));
+                Assert.That(handler.Requests[1].Key, Is.EqualTo("secret-AIFACTORY_SYNC_AGENT_KEY"));
+                Assert.That(handler.Requests[1].Body, Does.Contain("\"path\":\"resources/guide.md\""));
+                Assert.That(handler.Requests[1].Body, Does.Contain("\"contentBase64\":\"\""));
+                Assert.That(handler.Requests[2].Path, Is.EqualTo("/root/api/agents/alpha"));
+                Assert.That(handler.Requests[3].Method, Is.EqualTo(HttpMethod.Get));
+                Assert.That(handler.Requests[4].Body, Does.Contain("\"definitionId\":\"zeta\""));
+                Assert.That(handler.Requests[4].Key, Is.EqualTo("secret-AIFACTORY_CREATE_FACTORY_AGENT_KEY"));
+                Assert.That(handler.Requests.Any(request => request.Body?.Contains("\"definitionId\":\"alpha\"", StringComparison.Ordinal) == true), Is.False);
+            });
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Sync_ReportsHandoffDependencyCycle()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            foreach (var (id, target) in new[] { ("alpha", "zeta"), ("zeta", "alpha") })
+            {
+                var agentDirectory = Path.Combine(directory, id);
+                Directory.CreateDirectory(agentDirectory);
+                await File.WriteAllTextAsync(Path.Combine(agentDirectory, "AGENT.md"),
+                    $"---\nid: {id}\nname: {id}\ndescription: Plan changes.\nworkspaceAccessMode: read-only\nallowedHandoffTargets: [\"{target}\"]\n---\n\nPlan changes.\n");
+            }
+
+            var handler = new SyncHandler();
+            using var error = new StringWriter();
+            var originalError = Console.Error;
+            Console.SetError(error);
+            int exit;
+
+            try
+            {
+                exit = await LoginCommand.InvokeAsync(["factory-agents", "sync", "factory1", "--data-dir", directory], handler);
+            }
+            finally
+            {
+                Console.SetError(originalError);
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exit, Is.EqualTo(1));
+                Assert.That(error.ToString(), Does.Contain("dependency cycle"));
+                Assert.That(handler.Requests, Has.Count.EqualTo(1));
+                Assert.That(handler.Requests[0].Path, Is.EqualTo("/root/api/agents"));
             });
         }
         finally
@@ -163,9 +211,9 @@ public sealed class FactoryAgentsCommandTests
             };
             var body = expectedMethod switch
             {
-                HttpMethodType.Get when request.RequestUri!.AbsolutePath.EndsWith("/agents", StringComparison.Ordinal) => "[{\"id\":\"agent-cosmos\",\"factoryId\":\"factory-1\",\"name\":\"Cosmos Agent\"},{\"id\":\"agent-blob\",\"factoryId\":\"factory-1\",\"name\":\"Blob Storage Agent\"}]",
-                HttpMethodType.Get => "{\"id\":\"agent-1\",\"factoryId\":\"factory-1\",\"name\":\"Builder\"}",
-                HttpMethodType.Post => "{\"id\":\"agent-created\"}",
+                HttpMethodType.Get when request.RequestUri!.AbsolutePath.EndsWith("/agents", StringComparison.Ordinal) => "[{\"id\":\"cosmos01\",\"factoryId\":\"factory1\",\"name\":\"Cosmos Agent\"},{\"id\":\"blob0001\",\"factoryId\":\"factory1\",\"name\":\"Blob Storage Agent\"}]",
+                HttpMethodType.Get => "{\"id\":\"agent001\",\"factoryId\":\"factory1\",\"name\":\"Builder\"}",
+                HttpMethodType.Post => "{\"id\":\"created01\"}",
                 _ => "{}"
             };
             await Task.CompletedTask;
@@ -187,16 +235,13 @@ public sealed class FactoryAgentsCommandTests
             var key = request.Headers.GetValues("x-functions-key").Single();
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add((request.Method, path, key, body));
-            var status = request.Method == HttpMethod.Post && path == "/root/api/agents" && Requests.Count == 2
-                ? HttpStatusCode.Conflict
-                    : request.Method == HttpMethod.Post
-                        ? HttpStatusCode.Created
-                        : HttpStatusCode.OK;
-            var responseBody = request.Method == HttpMethod.Get
-                ? "[{\"id\":\"abcdefgh\",\"factoryId\":\"factory-1\",\"definitionId\":\"planner\",\"name\":\"Cosmos Agent\"}]"
-                : "{}";
+            var responseBody = path == "/root/api/agents"
+                ? "[]"
+                : request.Method == HttpMethod.Get
+                    ? "[{\"id\":\"agent001\",\"factoryId\":\"factory1\",\"definitionId\":\"alpha\",\"name\":\"Alpha Agent\"}]"
+                    : "{}";
 
-            return new HttpResponseMessage(status)
+            return new HttpResponseMessage(request.Method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK)
             {
                 Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
             };

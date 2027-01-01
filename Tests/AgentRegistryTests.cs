@@ -101,6 +101,52 @@ public sealed class AgentRegistryTests
         });
     }
 
+    [Test]
+    public void Markdown_RoundTripsMultilineMetadataAndNullName()
+    {
+        var definition = new AgentDefinition
+        {
+            Id = "reviewer",
+            Name = null!,
+            Description = "Review changes.\nCheck the tests.",
+            Instructions = "Review the diff.",
+            WorkspaceAccessMode = AgentDefinition.ReadOnly
+        };
+
+        var parsed = AgentDefinitionMarkdown.Parse(AgentDefinitionMarkdown.Format(definition));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(parsed.Name, Is.EqualTo("reviewer"));
+            Assert.That(parsed.Description, Is.EqualTo(definition.Description));
+        });
+    }
+
+    [Test]
+    public async Task Create_EmptyResource_IsAllowed()
+    {
+        var definition = new AgentDefinition
+        {
+            Id = "reviewer",
+            Description = "Review changes.",
+            Instructions = "Review the diff.",
+            WorkspaceAccessMode = AgentDefinition.ReadOnly,
+            Resources =
+            [
+                new AgentDefinitionResource
+                {
+                    Path = "resources/__init__.py",
+                    ContentBase64 = ""
+                }
+            ]
+        };
+        var repository = new MemoryAgentDefinitionRepository();
+
+        var result = await new AgentRegistry(repository).CreateAsync(definition, default);
+
+        Assert.That(result.Status, Is.EqualTo(Shared.Enums.AgentCreationStatus.Created));
+    }
+
     [TestCase("id", "\"Planner\"", "Agent ID")]
     [TestCase("id", "\"review/er\"", "Agent ID")]
     [TestCase("id", "null", "Agent ID")]
