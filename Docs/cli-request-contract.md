@@ -1,11 +1,11 @@
 # CLI request operation contract
 
-CRUD CLI commands use the typed `CliRequestOperation` and
-`CliRequestResource` values in `CLI/CliRequestOperation.cs`. That contract
-maps each operation to its HTTP method and existing Azure Function key
-environment variable name. Keep the literal key names in command tests as
-independent expectations so changes to the mapping cannot silently change the
-configuration contract.
+CRUD CLI commands use the shared `CliRequestOperation` and
+`CliRequestResource` enums in `Shared/Enums/CliRequestOperation.cs`. The CLI
+contract in `CLI/CliRequestContract.cs` maps each operation to its HTTP method
+and existing Azure Function key environment variable name. Keep literal key
+names in command tests as independent expectations so changes to the mapping
+cannot silently change the configuration contract.
 
 The remaining operation-related strings are external contract values:
 

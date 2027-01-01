@@ -1,23 +1,6 @@
+using Shared.Enums;
+
 namespace CLI;
-
-internal enum CliRequestOperation
-{
-    Create,
-    List,
-    Read,
-    Update,
-    Delete
-}
-
-internal enum CliRequestResource
-{
-    Repo,
-    Project,
-    Factory,
-    Organisation,
-    User,
-    FactoryAgent
-}
 
 internal static class CliRequestContract
 {
