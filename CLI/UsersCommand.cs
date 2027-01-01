@@ -11,7 +11,6 @@ internal static class UsersCommand
 {
     public static Command Create(HttpMessageHandler? handler)
     {
-        var createId = new Argument<string>("id");
         var createEmail = new Option<string>("--email")
         {
             Required = true
@@ -23,14 +22,12 @@ internal static class UsersCommand
         var createGitHubUsername = new Option<string?>("--github-username");
         var create = new Command("create", "Create an account user")
         {
-            createId,
             createEmail,
             createOrganisation,
             createGitHubUsername
         };
         create.SetAction(async (result, token) => await SendAsync(CliRequestOperation.Create, null, new AccountUser
         {
-            Id = result.GetValue(createId)!,
             Email = result.GetValue(createEmail)!,
             OrganisationId = result.GetValue(createOrganisation)!,
             GitHubUsername = result.GetValue(createGitHubUsername)

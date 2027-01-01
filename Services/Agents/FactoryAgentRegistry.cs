@@ -1,5 +1,6 @@
 using Shared.Agents;
 using Shared.Interfaces;
+using Shared.Identifiers;
 
 namespace Services.Agents;
 
@@ -19,7 +20,7 @@ public sealed class FactoryAgentRegistry(IAgentRepository agents, IFactoryReposi
             return false;
         }
 
-        agent.Id = Guid.NewGuid().ToString("N");
+        agent.Id = EntityIds.Create();
 
         return await agents.TryCreateAsync(agent, cancellationToken);
     }

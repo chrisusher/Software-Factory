@@ -28,22 +28,19 @@ public sealed class CreateOrganisation(OrganisationRegistry registry)
             }, cancellationToken);
         }
 
-        if (organisation is null || string.IsNullOrWhiteSpace(organisation.Id) || string.IsNullOrWhiteSpace(organisation.AzureDevOpsOrganisationUrl))
+        if (organisation is null || string.IsNullOrWhiteSpace(organisation.AzureDevOpsOrganisationUrl))
         {
             return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
-                error = "Organisation ID and Azure DevOps organisation URL are required."
+                error = "Azure DevOps organisation URL is required."
             }, cancellationToken);
         }
 
         if (!await registry.TryCreateAsync(organisation, cancellationToken))
         {
-            var exists = await registry.FindAsync(organisation.Id, cancellationToken) is not null;
-            var status = exists ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest;
-
-            return await HttpResponses.JsonAsync(request, status, new
+            return await HttpResponses.JsonAsync(request, HttpStatusCode.BadRequest, new
             {
-                error = exists ? "Organisation already exists." : "Organisation ID or Azure DevOps organisation URL is invalid."
+                error = "Azure DevOps organisation URL is invalid."
             }, cancellationToken);
         }
 

@@ -13,7 +13,9 @@ connect to. It stores the organisation's Azure DevOps URL, for example
 
 Organisations are stored in the `Organisations` Cosmos container, partitioned
 by `/id`. The identifier is unique within the container and is used by the
-Organisation Functions and CLI to address an organisation.
+Organisation Functions and CLI to address an organisation. New organisations
+receive an eight-character alphanumeric ID from the API; clients provide the
+Azure DevOps URL and must use the returned ID for later requests.
 
 ## Other persisted entities
 
@@ -38,7 +40,8 @@ references the `Id` of an existing `Organisation`. It is stored as a scalar
 reference because Cosmos DB does not enforce cross-container foreign keys; the
 user management service validates the referenced organisation on create and
 update. Users are stored in their own `Users` container, partitioned by `/id`,
-which supports point reads and writes by the stable user identifier.
+which supports point reads and writes by the stable user identifier. New users
+receive an eight-character alphanumeric ID from the API.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |
@@ -54,7 +57,8 @@ Cosmos DB does not enforce cross-container foreign keys, so the project registry
 checks the organisation on create and update. Projects are stored in their own
 `Projects` container, partitioned by `/OrganisationId` so projects are colocated
 by their owning organisation. The Cosmos property name is `OrganisationId`.
-The API generates a GUID for every new project, replacing any submitted ID.
+The API generates an eight-character alphanumeric ID for every new project,
+replacing any submitted ID.
 Single-project read, update, and delete requests use `/projects/{id}`. The
 globally unique project ID identifies its owning organisation, which the
 repository resolves for Cosmos point reads and writes.
@@ -75,7 +79,8 @@ partitioned by `/ProjectId` so factories for a project share a logical
 partition. The Cosmos property name is `ProjectId`. Factory item routes use
 the unique project ID and Factory ID. The project lookup provides the owning
 organisation for repository ownership checks.
-The API generates a GUID for every new factory, replacing any submitted ID.
+The API generates an eight-character alphanumeric ID for every new factory,
+replacing any submitted ID.
 Organisations and users use `/id` as their partition key, so Cosmos rejects a
 duplicate ID in either container.
 
@@ -94,7 +99,8 @@ references the owning project's stable identifier. Repos are stored in their own
 composite key `(ProjectId, Id)`. The `Provider` enum is constrained to `ADO` or
 `GitHub`; JSON uses those string values. Repo Functions and CLI commands use
 `/projects/{projectId}/repos` and `/projects/{projectId}/repos/{id}` so every
-operation is scoped to its project. The API generates a GUID for each new repo.
+operation is scoped to its project. The API generates an eight-character
+alphanumeric ID for each new repo.
 
 | Property | Meaning | Cosmos storage |
 | --- | --- | --- |
@@ -108,7 +114,7 @@ An `Agent` is a factory-owned agent record. `FactoryId` references the `Id` of
 an existing `Factory`; the registry validates that reference on create, update,
 and delete. Agents are stored in their own `Agents` container, partitioned by
 `/FactoryId`, and are identified by the composite key `(FactoryId, Id)`. The
-API generates a GUID for every new agent. Agent routes are nested under the
+API generates an eight-character alphanumeric ID for every new agent. Agent routes are nested under the
 factory: `/factories/{factoryId}/agents` and
 `/factories/{factoryId}/agents/{id}`. This entity is distinct from
 `AgentDefinition`, which stores reusable workflow configuration in the

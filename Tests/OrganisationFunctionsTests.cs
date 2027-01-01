@@ -23,28 +23,30 @@ public sealed partial class CosmosIntegrationTests
         var get = new GetOrganisation(registry);
         var update = new UpdateOrganisation(registry);
         var delete = new DeleteOrganisation(registry);
-        const string initial = "{\"id\":\"chrisusher\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/chrisusher\"}";
+        const string initial = "{\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/chrisusher\"}";
 
         var created = await create.Run(FunctionTestResponses.Request(initial), default);
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        using var createdDocument = FunctionTestResponses.ReadJson(created);
+        var organisationId = createdDocument.RootElement.GetProperty("id").GetString()!;
+        Assert.That(organisationId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
         var listed = await list.Run(FunctionTestResponses.Request(), default);
         using (var json = FunctionTestResponses.ReadJson(listed))
         {
             Assert.That(json.RootElement.GetArrayLength(), Is.EqualTo(1));
         }
 
-        var read = await get.Run(FunctionTestResponses.Request(), "chrisusher", default);
+        var read = await get.Run(FunctionTestResponses.Request(), organisationId, default);
         Assert.That(read.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        const string changed = "{\"id\":\"chrisusher\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/newname\"}";
-        Assert.That((await update.Run(FunctionTestResponses.Request(changed), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That((await delete.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
-        Assert.That((await get.Run(FunctionTestResponses.Request(), "chrisusher", default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        var changed = $"{{\"id\":\"{organisationId}\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/newname\"}}";
+        Assert.That((await update.Run(FunctionTestResponses.Request(changed), organisationId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), organisationId, default)).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await delete.Run(FunctionTestResponses.Request(), organisationId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        Assert.That((await get.Run(FunctionTestResponses.Request(), organisationId, default)).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [TestCase("{\"id\":\"bad/id\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}")]
-    [TestCase("{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"http://dev.azure.com/team\"}")]
-    [TestCase("{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"https://example.com/team\"}")]
+    [TestCase("{\"azureDevOpsOrganisationUrl\":\"http://dev.azure.com/team\"}")]
+    [TestCase("{\"azureDevOpsOrganisationUrl\":\"https://example.com/team\"}")]
     public async Task Create_InvalidOrganisation_ReturnsBadRequest(string body)
     {
         await using var context = NewContext();
@@ -53,13 +55,16 @@ public sealed partial class CosmosIntegrationTests
     }
 
     [Test]
-    public async Task Create_DuplicateOrganisation_ReturnsConflict()
+    public async Task Create_Organisation_IgnoresSuppliedId()
     {
         await using var context = NewContext();
         var function = new CreateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
-        const string body = "{\"id\":\"team\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
-        await function.Run(FunctionTestResponses.Request(body), default);
-        Assert.That((await function.Run(FunctionTestResponses.Request(body), default)).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        const string body = "{\"id\":\"team-123\",\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
+        using var first = FunctionTestResponses.ReadJson(await function.Run(FunctionTestResponses.Request(body), default));
+        using var second = FunctionTestResponses.ReadJson(await function.Run(FunctionTestResponses.Request(body), default));
+        Assert.That(first.RootElement.GetProperty("id").GetString(), Does.Match("\\A[A-Za-z0-9]{8}\\z"));
+        Assert.That(second.RootElement.GetProperty("id").GetString(), Does.Match("\\A[A-Za-z0-9]{8}\\z"));
+        Assert.That(second.RootElement.GetProperty("id").GetString(), Is.Not.EqualTo(first.RootElement.GetProperty("id").GetString()));
     }
 
     [Test]
@@ -69,7 +74,7 @@ public sealed partial class CosmosIntegrationTests
         var function = new UpdateOrganisation(new OrganisationRegistry(new EfOrganisationRepository(context)));
         const string body = "{\"id\":null,\"azureDevOpsOrganisationUrl\":\"https://dev.azure.com/team\"}";
 
-        var response = await function.Run(FunctionTestResponses.Request(body), "team", default);
+        var response = await function.Run(FunctionTestResponses.Request(body), "team1234", default);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }

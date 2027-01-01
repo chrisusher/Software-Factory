@@ -1,10 +1,10 @@
-using System.Text.RegularExpressions;
 using Shared.Interfaces;
+using Shared.Identifiers;
 using Shared.Organisations;
 
 namespace Services.Organisations;
 
-public sealed partial class OrganisationRegistry(IOrganisationRepository repository)
+public sealed class OrganisationRegistry(IOrganisationRepository repository)
 {
     public Task<List<Organisation>> ListAsync(CancellationToken cancellationToken) => repository.ListAsync(cancellationToken);
 
@@ -17,10 +17,7 @@ public sealed partial class OrganisationRegistry(IOrganisationRepository reposit
             return false;
         }
 
-        if (await repository.FindAsync(organisation!.Id, cancellationToken) is not null)
-        {
-            return false;
-        }
+        organisation!.Id = EntityIds.Create();
 
         return await repository.TryCreateAsync(organisation, cancellationToken);
     }
@@ -39,15 +36,10 @@ public sealed partial class OrganisationRegistry(IOrganisationRepository reposit
 
     private static bool IsValid(Organisation? organisation) =>
         organisation is not null &&
-        organisation.Id is not null &&
-        OrganisationIdPattern().IsMatch(organisation.Id) &&
         Uri.TryCreate(organisation.AzureDevOpsOrganisationUrl, UriKind.Absolute, out var uri) &&
         uri.Scheme == Uri.UriSchemeHttps &&
         uri.Host.Equals("dev.azure.com", StringComparison.OrdinalIgnoreCase) &&
         uri.AbsolutePath.Trim('/').Length > 0 &&
         uri.Query.Length == 0 &&
         uri.Fragment.Length == 0;
-
-    [GeneratedRegex(@"\A[a-zA-Z0-9][a-zA-Z0-9-]{0,63}\z")]
-    private static partial Regex OrganisationIdPattern();
 }

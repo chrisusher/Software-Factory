@@ -8,8 +8,8 @@ namespace Tests;
 [TestFixture]
 public sealed class UsersCommandTests
 {
-    [TestCase("users create member --email member@example.com --organisation-id team", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
-    [TestCase("users create member --email member@example.com --organisation-id team --github-username octocat", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
+    [TestCase("users create --email member@example.com --organisation-id team", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
+    [TestCase("users create --email member@example.com --organisation-id team --github-username octocat", "AIFACTORY_CREATE_USER_KEY", "POST", "/api/users", true)]
     [TestCase("users get member", "AIFACTORY_READ_USER_KEY", "GET", "/api/users/member", false)]
     [TestCase("users update member --email updated@example.com --organisation-id team", "AIFACTORY_UPDATE_USER_KEY", "PUT", "/api/users/member", true)]
     [TestCase("users update member --email updated@example.com --organisation-id team --github-username octo-user", "AIFACTORY_UPDATE_USER_KEY", "PUT", "/api/users/member", true)]

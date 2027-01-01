@@ -43,7 +43,7 @@ public sealed partial class CosmosIntegrationTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         using var createdDocument = FunctionTestResponses.ReadJson(created);
         var projectId = createdDocument.RootElement.GetProperty("id").GetString()!;
-        Assert.That(Guid.TryParseExact(projectId, "N", out _), Is.True);
+        Assert.That(projectId, Does.Match("\\A[A-Za-z0-9]{8}\\z"));
         using (var listed = FunctionTestResponses.ReadJson(await list.Run(FunctionTestResponses.Request(), default)))
         {
             Assert.That(listed.RootElement.GetArrayLength(), Is.EqualTo(1));
