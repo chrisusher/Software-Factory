@@ -51,6 +51,7 @@ internal static class LoginCommand
             OrganisationsCommand.Create(handler),
             ProjectsCommand.Create(handler),
             ReposCommand.Create(handler),
+            ProjectMemoriesCommand.Create(handler),
             UsersCommand.Create(handler),
             SetupCommand.CreateCommand(),
             InvestigateCommand.Create(),

@@ -16,5 +16,6 @@ public enum CliRequestResource
     Factory = 2,
     Organisation = 3,
     User = 4,
-    FactoryAgent = 5
+    FactoryAgent = 5,
+    Memory = 6
 }
