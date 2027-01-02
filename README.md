@@ -41,3 +41,5 @@ The NUnit suite runs the Cosmos DB emulator integration tests by default and req
 The CLI project builds an `aifactory` executable. Run `aifactory login user@example.com` to start a device login. See [device login setup](Docs/device-login.md) for configuration and account requirements.
 
 For Azure DevOps work item investigations, see [work item investigation setup](Docs/work-item-investigation.md).
+
+For project relationships and persistence boundaries, see [entity relationships](Docs/entity-relationships.md). For project memory routes and Blob layout, see [project memories](Docs/project-memories.md).
