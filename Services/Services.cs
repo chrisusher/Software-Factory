@@ -123,6 +123,14 @@ public static class Services
         services.AddScoped<IFactoryRepository, EfFactoryRepository>();
         services.AddScoped<IOrganisationRepository, EfOrganisationRepository>();
         services.AddScoped<IProjectRepository, EfProjectRepository>();
+        services.AddScoped<IProjectMemoryRepository>(serviceProvider =>
+        {
+            var config = serviceProvider.GetRequiredService<IConfiguration>();
+            var connectionString = config.GetConnectionString("Storage") ?? config["AzureWebJobsStorage"]
+                ?? throw new InvalidOperationException("ConnectionStrings:Storage or AzureWebJobsStorage must be configured for project memories.");
+
+            return new BlobProjectMemoryRepository(new BlobServiceClient(connectionString));
+        });
         services.AddScoped<IRepoRepository, EfRepoRepository>();
         services.AddScoped<IAccountUserRepository, EfAccountUserRepository>();
         services.AddScoped<AccountUserRegistry>();
@@ -130,6 +138,7 @@ public static class Services
         services.AddScoped<FactoryAgentRegistry>();
         services.AddScoped<OrganisationRegistry>();
         services.AddScoped<ProjectRegistry>();
+        services.AddScoped<ProjectMemoryRegistry>();
         services.AddScoped<RepoRegistry>();
         services.AddScoped<IAgentDefinitionRepository>(serviceProvider =>
         {

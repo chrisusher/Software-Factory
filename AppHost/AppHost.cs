@@ -47,6 +47,7 @@ storage.AddQueues("queues");
 storage.AddTables("tables");
 
 storage.AddBlobContainer("agent-definitions", "agent-definitions");
+storage.AddBlobContainer("memories", "memories");
 storage.AddBlobContainer("cache-container", "cache");
 
 var cosmosDb = builder.AddAzureCosmosDB("cosmosDb")

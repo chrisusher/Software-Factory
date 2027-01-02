@@ -28,6 +28,14 @@ resource agentDefinitions 'Microsoft.Storage/storageAccounts/blobServices/contai
   }
 }
 
+resource memories 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'memories'
+  properties: {
+    publicAccess: 'None'
+  }
+}
+
 resource builds 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
   parent: blobService
   name: 'builds'
