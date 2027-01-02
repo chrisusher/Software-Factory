@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
 using Services.Projects;
+using Shared.Enums;
 
 namespace API.Functions.Projects;
 

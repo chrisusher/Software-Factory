@@ -1,3 +1,4 @@
+using Shared.Enums;
 using Shared.Identifiers;
 using Shared.Interfaces;
 using Shared.Projects;
@@ -65,20 +66,4 @@ public sealed class ProjectMemoryRegistry(IProjectRepository projects, IProjectM
 
         return ProjectMemoryCreationResult.StorageConflict;
     }
-}
-
-public sealed record ProjectMemoryCreationResult(ProjectMemoryCreationStatus Status, ProjectMemory? Memory = null)
-{
-    public static ProjectMemoryCreationResult Invalid { get; } = new(ProjectMemoryCreationStatus.Invalid);
-    public static ProjectMemoryCreationResult ProjectMissing { get; } = new(ProjectMemoryCreationStatus.ProjectMissing);
-    public static ProjectMemoryCreationResult StorageConflict { get; } = new(ProjectMemoryCreationStatus.StorageConflict);
-    public static ProjectMemoryCreationResult Created(ProjectMemory memory) => new(ProjectMemoryCreationStatus.Created, memory);
-}
-
-public enum ProjectMemoryCreationStatus
-{
-    Created,
-    Invalid,
-    ProjectMissing,
-    StorageConflict
 }
