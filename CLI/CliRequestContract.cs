@@ -32,6 +32,7 @@ internal static class CliRequestContract
             CliRequestResource.Organisation => "ORGANISATION",
             CliRequestResource.User => "USER",
             CliRequestResource.FactoryAgent => "FACTORY_AGENT",
+            CliRequestResource.Memory => "MEMORY",
             _ => throw new ArgumentOutOfRangeException(nameof(resource), resource, null)
         };
 

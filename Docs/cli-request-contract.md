@@ -14,6 +14,9 @@ The remaining operation-related strings are external contract values:
 - `AIFACTORY_CREATE_AGENT_KEY` and `AIFACTORY_LIST_AGENTS_KEY` protect the
   agent registry's create/list endpoints. That flow has separate operations
   and key names, so it does not use the CRUD operation contract.
+- Project memory CLI commands use the shared operation contract and the
+  `Memory` resource. Their Function keys are `AIFACTORY_CREATE_MEMORY_KEY`,
+  `AIFACTORY_LIST_MEMORY_KEY`, and `AIFACTORY_READ_MEMORY_KEY`.
 - Environment variable names and the `x-functions-key` header are deployment
   and Azure Functions configuration contracts.
 
