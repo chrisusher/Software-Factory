@@ -66,13 +66,13 @@ public sealed class ProjectMemoriesCommandTests
             await File.WriteAllTextAsync(file, markdown);
             var handler = new MemoryHandler(
                 HttpMethod.Post,
-                "https://example.test/root/api/projects/project-1/memories",
+                "https://example.test/root/api/projects/project1/memories",
                 "secret-AIFACTORY_CREATE_MEMORY_KEY",
                 HttpStatusCode.Created,
-                """{"id":"memory01","projectId":"project-1","categories":["architecture","operations"],"description":"Keep this","createdAt":"2027-01-02T12:00:00Z","markdown":"# Important\\n\\nKeep this exact.\\n"}""");
+                """{"id":"memory01","projectId":"project1","categories":["architecture","operations"],"description":"Keep this","createdAt":"2027-01-02T12:00:00Z","markdown":"# Important\\n\\nKeep this exact.\\n"}""");
 
             var exit = await LoginCommand.InvokeAsync(
-                ["memories", "create", "project-1", "--description", "Keep this", "--category", "architecture", "--category", "operations", "--markdown-file", file], handler);
+                ["memories", "create", "project1", "--description", "Keep this", "--category", "architecture", "--category", "operations", "--markdown-file", file], handler);
 
             using var body = JsonDocument.Parse(handler.Body!);
             Assert.Multiple(() =>
@@ -98,12 +98,12 @@ public sealed class ProjectMemoriesCommandTests
     {
         var handler = new MemoryHandler(
             HttpMethod.Get,
-            "https://example.test/root/api/projects/project-1/memories",
+            "https://example.test/root/api/projects/project1/memories",
             "secret-AIFACTORY_LIST_MEMORY_KEY",
             HttpStatusCode.OK,
-            """[{"id":"memory01","projectId":"project-1","categories":["notes"],"description":"Project notes","createdAt":"2027-01-02T12:00:00Z","markdown":"# Notes"}]""");
+            """[{"id":"memory01","projectId":"project1","categories":["notes"],"description":"Project notes","createdAt":"2027-01-02T12:00:00Z","markdown":"# Notes"}]""");
 
-        var exit = await LoginCommand.InvokeAsync(["memories", "list", "project-1"], handler);
+        var exit = await LoginCommand.InvokeAsync(["memories", "list", "project1"], handler);
 
         Assert.Multiple(() =>
         {
@@ -121,7 +121,7 @@ public sealed class ProjectMemoriesCommandTests
         var response = JsonSerializer.Serialize(new
         {
             id = "memory01",
-            projectId = "project-1",
+            projectId = "project1",
             categories = new[] { "notes", "architecture" },
             description = "Project notes",
             createdAt = DateTime.Parse("2027-01-02T12:00:00Z").ToUniversalTime(),
@@ -129,12 +129,12 @@ public sealed class ProjectMemoriesCommandTests
         });
         var handler = new MemoryHandler(
             HttpMethod.Get,
-            "https://example.test/root/api/projects/project-1/memories/memory01",
+            "https://example.test/root/api/projects/project1/memories/memory01",
             "secret-AIFACTORY_READ_MEMORY_KEY",
             HttpStatusCode.OK,
             response);
 
-        var exit = await LoginCommand.InvokeAsync(["memories", "get", "project-1", "memory01"], handler);
+        var exit = await LoginCommand.InvokeAsync(["memories", "get", "project1", "memory01"], handler);
 
         Assert.Multiple(() =>
         {
@@ -150,7 +150,7 @@ public sealed class ProjectMemoriesCommandTests
     {
         var handler = new MemoryHandler(HttpMethod.Post, string.Empty, string.Empty, HttpStatusCode.Created, "{}");
         var exit = await LoginCommand.InvokeAsync(
-            ["memories", "create", "project-1", "--description", "Notes", "--category", "notes", "--markdown-file", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())], handler);
+            ["memories", "create", "project1", "--description", "Notes", "--category", "notes", "--markdown-file", Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())], handler);
 
         Assert.Multiple(() =>
         {
